@@ -465,6 +465,7 @@ function frame() {
   arena.update(dt);
   atmo?.setStorm?.(!!state?.storm?.on); // Kristallwüste: Sandsturm
   atmo?.setRain?.(!!state?.monsoon?.on); // Dschungeltempel: Monsun
+  atmo?.setEmber?.(!!state?.lavaRain?.on); // Glutkrater: Lava-Regen
   atmo?.update(dt, camera.cam.target);
   pendingEvents = [];
   if (me.stage !== labeledStage) { labeledStage = me.stage; touch.label(me); } // neue Attacken-Namen nach der Entwicklung

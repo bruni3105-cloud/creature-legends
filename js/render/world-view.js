@@ -959,6 +959,8 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
       const m = B.MeshBuilder.CreateSphere('aura', { diameter: 2.3 * sc, segments: 12 }, scene);
       m.material = effects.glowMat('auraMat', hex, kind === 'shield' ? 0.2 : 0.14);
       m.isPickable = false;
+      // 08.12.: nicht im Leuchteffekt – sonst wird die Hülle zu einem grellen Ball, der die Kreatur verdeckt
+      for (const l of scene.effectLayers || []) l.addExcludedMesh?.(m);
       v._aura = m; v._auraKind = kind;
     }
     const p = v.root.position;

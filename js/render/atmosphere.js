@@ -81,9 +81,15 @@ export function createAtmosphere(scene, camera, engine, effects, notify = () => 
     ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD; ps.emitRate = 0; ps.start();
     return ps;
   };
-  let splash = null;
+  let splash = null, embering = false, emberK = 0;
   // Regen-Schicht über dem Spielbild (unter den Knöpfen): wird nur gezeichnet, solange es regnet
   let rc = null, rctx = null, drops = [], flashT = 0, nextFlash = 4;
+  // Aussehen der Schicht: Regen (Monsun) oder glühende Brocken (Lava-Regen im Glutkrater)
+  const LOOK = {
+    rain: { tint: [14, 28, 44, 0.26], col: [210, 228, 255], n: 150, len: [14, 36], v: [900, 1500], sx: -0.28, w: 1.4, flash: [230, 240, 255] },
+    ember: { tint: [70, 18, 4, 0.18], col: [255, 196, 90], n: 60, len: [14, 30], v: [420, 680], sx: 0.12, w: 2.6, flash: [255, 120, 40], glow: [255, 90, 20] },
+  };
+  let look = LOOK.rain;
   const overlay = (k, dt) => {
     if (!rc) {
       rc = document.createElement('canvas'); rc.id = 'rainfx';
@@ -95,22 +101,28 @@ export function createAtmosphere(scene, camera, engine, effects, notify = () => 
     rc.style.display = 'block';
     const w = Math.round(window.innerWidth), h = Math.round(window.innerHeight);
     if (rc.width !== w || rc.height !== h) { rc.width = w; rc.height = h; drops = []; }
-    const want = Math.round(150 * k * Math.max(0.5, Math.min(1.2, (w * h) / 330000)));
-    while (drops.length < want) drops.push({ x: Math.random() * w * 1.2, y: Math.random() * h, l: 14 + Math.random() * 22, v: 900 + Math.random() * 600, a: 0.25 + Math.random() * 0.35 });
+    const L = look;
+    const want = Math.round(L.n * k * Math.max(0.5, Math.min(1.2, (w * h) / 330000)));
+    const mk = () => ({ x: Math.random() * w * 1.2, y: Math.random() * h, l: L.len[0] + Math.random() * (L.len[1] - L.len[0]), v: L.v[0] + Math.random() * (L.v[1] - L.v[0]), a: 0.25 + Math.random() * 0.4 });
+    while (drops.length < want) drops.push(mk());
     if (drops.length > want) drops.length = want;
     rctx.clearRect(0, 0, w, h);
-    rctx.fillStyle = `rgba(14, 28, 44, ${0.26 * k})`; rctx.fillRect(0, 0, w, h); // dunkler, nasser Himmel
-    rctx.lineWidth = 1.4; rctx.lineCap = 'round';
-    const sx = -0.28; // schräg im Wind
+    rctx.fillStyle = `rgba(${L.tint[0]}, ${L.tint[1]}, ${L.tint[2]}, ${L.tint[3] * k})`; rctx.fillRect(0, 0, w, h); // dunkler Himmel
+    rctx.lineWidth = L.w; rctx.lineCap = 'round';
+    const sx = L.sx; // schräg im Wind
     for (const d of drops) {
       d.y += d.v * dt; d.x += d.v * dt * sx;
       if (d.y > h + 20) { d.y = -d.l - Math.random() * 60; d.x = Math.random() * w * 1.25; }
-      rctx.strokeStyle = `rgba(210, 228, 255, ${d.a * k})`;
+      if (L.glow) { // Glutbrocken: breiter, roter Schein um einen hellen Kern
+        rctx.lineWidth = L.w * 3; rctx.strokeStyle = `rgba(${L.glow[0]}, ${L.glow[1]}, ${L.glow[2]}, ${0.35 * k})`;
+        rctx.beginPath(); rctx.moveTo(d.x, d.y); rctx.lineTo(d.x - d.l * sx, d.y - d.l); rctx.stroke(); rctx.lineWidth = L.w;
+      }
+      rctx.strokeStyle = `rgba(${L.col[0]}, ${L.col[1]}, ${L.col[2]}, ${(L.glow ? 0.9 : d.a) * k})`;
       rctx.beginPath(); rctx.moveTo(d.x, d.y); rctx.lineTo(d.x - d.l * sx, d.y - d.l); rctx.stroke();
     }
-    nextFlash -= dt; // ab und zu ein Wetterleuchten
+    nextFlash -= dt; // ab und zu ein Wetterleuchten (beim Lava-Regen: Glutschein)
     if (nextFlash <= 0 && k > 0.8) { flashT = 0.22; nextFlash = 6 + Math.random() * 7; }
-    if (flashT > 0) { flashT -= dt; rctx.fillStyle = `rgba(230, 240, 255, ${Math.max(0, flashT / 0.22) * 0.35})`; rctx.fillRect(0, 0, w, h); }
+    if (flashT > 0) { flashT -= dt; rctx.fillStyle = `rgba(${L.flash[0]}, ${L.flash[1]}, ${L.flash[2]}, ${Math.max(0, flashT / 0.22) * 0.3})`; rctx.fillRect(0, 0, w, h); }
   };
 
   let pipe = null;
@@ -119,7 +131,7 @@ export function createAtmosphere(scene, camera, engine, effects, notify = () => 
   return {
     // Kartenstimmung: im Vulkan-Krater aufsteigende Glutfunken statt Pollen/Glühwürmchen
     setTheme(theme) {
-      desert = theme === 'desert'; fogBase = null; stormK = 0; raining = false; rainK = 0; if (rain) { rain.dispose(); rain = null; } if (splash) { splash.dispose(); splash = null; } if (rc) overlay(0, 0);
+      desert = theme === 'desert'; fogBase = null; stormK = 0; raining = false; rainK = 0; if (rain) { rain.dispose(); rain = null; } if (splash) { splash.dispose(); splash = null; } embering = false; emberK = 0; if (rc) overlay(0, 0);
       if (theme === 'fjord') { // Frostfjord: Schneeflocken
         motes.color1 = new B.Color4(1, 1, 1, 0.85); motes.color2 = new B.Color4(0.9, 0.95, 1, 0.7); motes.colorDead = new B.Color4(0.9, 0.95, 1, 0);
         motes.gravity = new B.Vector3(0.15, -0.5, 0.05); motes.minSize = 0.06; motes.maxSize = 0.13;
@@ -138,6 +150,7 @@ export function createAtmosphere(scene, camera, engine, effects, notify = () => 
       motes.minSize = volc ? 0.04 : 0.05; motes.maxSize = volc ? 0.09 : 0.11;
     },
     setStorm(on) { storm = !!on && desert; },
+    setEmber(on) { embering = !!on; }, // Glutkrater: Lava-Regen
     setRain(on) { raining = !!on; if (raining && !rain) { try { rain = makeRain(); } catch (e) { raining = false; } } },
     setQuality(q) {
       baseRate = q.motes ? 10 : 0;
@@ -171,11 +184,15 @@ export function createAtmosphere(scene, camera, engine, effects, notify = () => 
         rain.emitRate = rainK * 2200 * Math.max(0.4, effects.particleScale || 1);
         if (!splash) { try { splash = makeSplash(); } catch (e) { splash = null; } }
         if (splash) splash.emitRate = rainK * 420 * Math.max(0.4, effects.particleScale || 1);
-        overlay(rainK, dt);
+        look = LOOK.rain; overlay(rainK, dt);
         if (fogBase === null && rainK > 0) { fogBase = scene.fogDensity; fogColBase = scene.fogColor.clone(); }
         if (fogBase !== null && !desert) { scene.fogDensity = fogBase * (1 + rainK * 0.9); B.Color3.LerpToRef(fogColBase, rainCol, rainK * 0.6, scene.fogColor); }
         if (rainK <= 0 && !raining) { rain.dispose(); rain = null; if (splash) { splash.dispose(); splash = null; } overlay(0, dt); }
       }
+      if (!rain && (embering || emberK > 0)) { // Lava-Regen: glühende Brocken und rötlicher Himmel über dem Bild
+        emberK = Math.max(0, Math.min(1, emberK + (embering ? dt : -dt) * 0.8));
+        look = LOOK.ember; overlay(emberK, dt);
+      } else if (rain) look = LOOK.rain;
       if (desert || stormK > 0) {
         if (fogBase === null) { fogBase = scene.fogDensity; fogColBase = scene.fogColor.clone(); }
         stormK = Math.max(0, Math.min(1, stormK + (storm ? dt : -dt) * 0.8)); // ein- und ausblenden (gut 1 s)

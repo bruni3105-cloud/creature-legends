@@ -3,7 +3,7 @@
 // Alles wird per Code erzeugt (keine Bilddateien). Felsen und Bäume lassen sich später durch Modelle ersetzen.
 import * as P from './paint.js';
 import { buildLayout } from './layout.js';
-import { islandBiome } from '../data/maps.js';
+import { islandBiome, caveRockSpots } from '../data/maps.js';
 import { makePlugins } from './plugins.js';
 import { pineGeo } from './trees.js';
 import { emptyGeo, fernGeo, broadPlantGeo, mushroomGeo, stumpGeo, grassTuftGeo, flowerGeo, logGeo } from './props.js';
@@ -235,7 +235,8 @@ export function createArena(scene, engine, effects, notify = () => {}) {
     const bb = bio(x, z), tones = ROCK_BIO[bb] || ROCK_TONES, MO = MOSS_BIO[bb] && ISL ? MOSS_BIO[bb][0] : MOSS, MOD = MOSS_BIO[bb] && ISL ? MOSS_BIO[bb][1] : MOSS_DARK;
     const m = B.MeshBuilder.CreateIcoSphere('rock', { radius: 1, subdivisions: opts.small ? 1 : 2 }, scene);
     displace(m, opts.small ? 0.18 : 0.26, 1.5);
-    finish(m, { x, y: s * (opts.sink ?? 0.28), z, sx: s * (1 + r() * 0.35), sy: s * (opts.flat ?? (0.62 + r() * 0.45)), sz: s * (1 + r() * 0.35), rx: (r() - 0.5) * 0.4, ry: r() * 6.3, rz: (r() - 0.5) * 0.4 });
+    const hs = opts.fit ? () => 0.92 + r() * 0.08 : () => 1 + r() * 0.35; // fit: nicht breiter als das Hindernis (08.12.)
+    finish(m, { x, y: s * (opts.sink ?? 0.28), z, sx: s * hs(), sy: s * (opts.flat ?? (0.62 + r() * 0.45)), sz: s * hs(), rx: (r() - 0.5) * 0.4, ry: r() * 6.3, rz: (r() - 0.5) * 0.4 });
     m.convertToFlatShadedMesh();
     const tone = tones[Math.floor(r() * tones.length)];
     const mossy = opts.moss ?? 0.85;
@@ -470,12 +471,8 @@ export function createArena(scene, engine, effects, notify = () => {}) {
   // Kristallhöhle: Felsbogen hinter dem Eingang, Kristalle, dunkler Schlund (der leuchtende Eingang wird extra gezeichnet)
   const caveMouths = [];
   const caveMouth = (p) => {
-    const l = Math.hypot(p.x, p.z) || 1, ox = p.x / l, oz = p.z / l; // nach außen (weg von der Kartenmitte)
-    const back = Math.atan2(oz, ox);
-    for (let i = 0; i < 5; i++) {
-      const a = back + (i - 2) * 0.55, R = 2.3;
-      cliff({ x: p.x + Math.cos(a) * R, z: p.z + Math.sin(a) * R, w: 1.9, h: 2.4 + (i === 2 ? 1.0 : r() * 0.6), d: 1.4, a });
-    }
+    const back = Math.PI / 2; // 08.12.: Bogen immer nördlich (hinter dem Eingang aus Sicht der Kamera), Felsen sind feste Hindernisse
+    caveRockSpots(p).forEach((q, i) => cliff({ x: q.x, z: q.z, w: 1.7, h: 2.4 + (i === 2 ? 1.0 : r() * 0.6), d: 1.25, a: q.a }));
     desCrystal(p.x + Math.cos(back + 1.25) * 2.2, p.z + Math.sin(back + 1.25) * 2.2, 1.2);
     desCrystal(p.x + Math.cos(back - 1.25) * 2.2, p.z + Math.sin(back - 1.25) * 2.2, 1.0);
     caveMouths.push(p);
@@ -673,7 +670,7 @@ export function createArena(scene, engine, effects, notify = () => {}) {
     else if (o.kind === 'crystal') crystal(o.x, o.z);
     else if (o.kind === 'tree') tree(o.x, o.z, 0.95, 0.3, false, true, true, onRidge(o) ? ridgeTop(o.x, o.z) : 0);
     else if (o.kind === 'canyon') { // Kristallwüste: Felswand aus Sandstein-Blöcken, ab und zu violette Kristalle
-      cliff({ x: o.x, z: o.z, w: 2.3 + r() * 0.6, h: 1.8 + r() * 1.6, d: 1.7 + r() * 0.5, a: r() * Math.PI });
+      cliff({ x: o.x, z: o.z, w: 1.9 + r() * 0.4, h: 1.8 + r() * 1.6, d: 1.5 + r() * 0.3, a: r() * Math.PI }); // 08.12.: etwas kleiner, damit man nicht in die Ecken hineinläuft
       if (r() < 0.22) desCrystal(o.x + (r() - 0.5) * 1.2, o.z + (r() - 0.5) * 1.2, 0.7 + r() * 0.4);
     }
     else if (o.kind === 'sea') { /* Seekanal: wird unten als Wasserband gezeichnet */ }
@@ -687,7 +684,7 @@ export function createArena(scene, engine, effects, notify = () => {}) {
     else if (o.kind === 'ruin') { // Ruinen-Säule mit Bruchstück, manchmal ein Bogen-Rest
       pillar({ x: o.x, z: o.z, h: 1.8 + r() * 1.6, rot: r() * Math.PI * 2 });
     }
-    else if (o.kind === 'peak') rock(o.x, o.z, o.r * 1.05, { flat: 1.5 + r() * 0.7, moss: 1 }); // Frostgipfel: Felsspitze mit Schneehaube
+    else if (o.kind === 'peak') rock(o.x, o.z, o.r * 0.95, { flat: 1.6 + r() * 0.7, moss: 1, fit: true }); // Frostgipfel: Felsspitze mit Schneehaube
     else if (o.kind === 'pine') tree(o.x, o.z, 0.95 + r() * 0.3, r(), false, true, true, onRidge(o) ? ridgeTop(o.x, o.z) : 0);
     else if (o.kind === 'cliffwall') cliff({ x: o.x, z: o.z, w: 2.4 + r() * 0.6, h: 2.2 + r() * 2.2, d: 1.8, a: r() * Math.PI });
     else if (o.kind === 'bigcrystal') { desCrystal(o.x, o.z, 1.6 + r() * 0.7); rock(o.x, o.z, 0.55, { moss: 0.2 }); }

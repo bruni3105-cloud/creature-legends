@@ -119,6 +119,21 @@ export function perimeter(map) {
 // Innerhalb der blauen Hälfte sind obere und untere Seite gleich: M(x, z) = (z, x) tauscht Top und Bot.
 const S = ([x, z]) => [-z, -x];
 const M = ([x, z]) => [z, x];
+// Kristallhöhle: Felsbogen hinter dem Eingang (immer nördlich = oben auf dem Bildschirm, damit er den Eingang nicht verdeckt).
+// Die Felsen sind feste Hindernisse (08.12.: man konnte in die Felsen hineinlaufen). Gleiche Formel in render/arena.js
+export const caveRockSpots = (p, c = p.arc ?? Math.PI / 2) => [0, 1, 2, 3, 4].map((i) => { const a = c + (i - 2) * 0.55; return { x: +(p.x + Math.cos(a) * 2.3).toFixed(2), z: +(p.z + Math.sin(a) * 2.3).toFixed(2), a }; });
+// Richtung des Bogens wählen: möglichst nördlich, aber mit Abstand zu Monster-Lagern
+const pickCaveArc = (p, camps) => {
+  const cands = [Math.PI / 2, Math.PI / 2 + 0.6, Math.PI / 2 - 0.6, Math.PI / 2 + 1.1, Math.PI / 2 - 1.1, 0, Math.PI, -0.45, Math.PI + 0.45];
+  let best = Math.PI / 2, bd = -1;
+  for (const c of cands) { // erste Richtung mit genug Abstand, sonst die mit dem größten Abstand
+    const d = Math.min(...caveRockSpots(p, c).map((o) => Math.min(99, ...camps.map((k) => Math.hypot(k.x - o.x, k.z - o.z)))));
+    if (d >= 3.2) return c;
+    if (d > bd) { bd = d; best = c; }
+  }
+  return best;
+};
+
 function buildRift(opt = {}) {
   // Größe der Karte (18.11.2026: um 30 % vergrößert). Alle Positionen unten sind für K = 1 geschrieben und werden mit K gestreckt.
   const K = 1.56; // 08.12.: nochmal 20 % größer (Nutzer: Türme zu nah, Reichweite-Ringe sollen sich nicht berühren)
@@ -265,7 +280,7 @@ function buildRift(opt = {}) {
     obstacles.push(...[...ruinB, ...ruinB.map(S)].map(([x, z]) => ({ kind: 'ruin', x, z, r: 0.75 })));
   }
   // Kristallwüste: Ruinen-Säulen (Deckung) und Kristallhöhlen-Paare (Tunnel: kurz stehen bleiben → am anderen Ende heraus)
-  let caves = null;
+  let caves = null, caveSpotsLater = false;
   if (DES) {
     const ruinQ = [[-19, -13], [-27, 4.5], [-8.5, 13.5], [-21.5, 18.5], [-15, 25.8]].map(k);
     const ruinB = [...ruinQ, ...ruinQ.map(M)];
@@ -273,6 +288,7 @@ function buildRift(opt = {}) {
     const pairQ = [[k([-21.5, -12]), k([-13, 19])]]; // eigener Dschungel ↔ Fluss an der Boss-Grube (unten: an der Objektiv-Grube)
     const pairB = [...pairQ, ...pairQ.map(([a, b]) => [M(a), M(b)])];
     caves = [...pairB, ...pairB.map(([a, b]) => [S(a), S(b)])].map(([a, b], i) => ({ id: i, a: { x: a[0], z: a[1] }, b: { x: b[0], z: b[1] } }));
+    caveSpotsLater = true;
   }
   if (opt.layout === 'glut') obstacles.push({ kind: 'crater', x: 0, z: 0, r: 6.4 * K }); // Glutkrater: der Krater in der Mitte ist nicht begehbar
   else if (!TMP && !ARC) obstacles.push({ kind: 'crystal', x: 3.4 * K, z: -3.4 * K, r: 0.8 }, { kind: 'crystal', x: -3.4 * K, z: 3.4 * K, r: 0.8 });
@@ -315,6 +331,7 @@ function buildRift(opt = {}) {
     ? [{ x: -22, z: -4, type: 'blueBuff' }, { x: -25, z: 9, type: 'kroete' }, { x: -18, z: 8, type: 'luchs' }, { x: -4, z: -22, type: 'redBuff' }, { x: 8, z: -18, type: 'motte' }].map(kb)
     : [...campQ, { ...campQ[0], x: campQ[0].z, z: campQ[0].x }, { x: campQ[1].z, z: campQ[1].x, type: 'luchs' }];
   const camps = [...campB, ...campB.map((c) => ({ ...c, x: -c.z, z: -c.x }))].map((c, i) => ({ ...c, id: 'c' + i }));
+  if (caveSpotsLater) for (const c of caves) for (const q of [c.a, c.b]) { q.arc = pickCaveArc(q, camps); for (const o of caveRockSpots(q)) obstacles.push({ kind: 'caverock', x: o.x, z: o.z, r: 0.85 }); }
   // Dschungeltempel: große Steinköpfe hinter den Boss-Becken sind feste Hindernisse (08.12.: man lief durch sie hindurch)
   if (TMP) for (const [bx, bz] of [[-12 * K, 12 * K], [12 * K, -12 * K]]) {
     const l = Math.hypot(bx, bz), ox = bx / l, oz = bz / l;
@@ -435,7 +452,7 @@ function buildIsland(S = 1, big = false) {
   // --- Höhlen-Tunnel (kurz im Eingang stehen bleiben → am anderen Ende heraus) ---
   const cavePairs = [[[-55, 40], [53, 45]], [[-46, 12], [-55, -50]], [[0, -16], [0, 16]], ...(big ? [[[66, 5], [-8, -66]]] : [])].map((pr) => sc(pr)); // Klippen↔Frostgipfel, Kristallwald↔Wüste, unter dem Krater durch
   const caves = cavePairs.map(([a, b], i) => ({ id: i, a: { x: a[0], z: a[1] }, b: { x: b[0], z: b[1] } }));
-  for (const c of caves) for (const p of [c.a, c.b]) put(p.x, p.z, 3.4);
+  for (const c of caves) for (const p of [c.a, c.b]) { put(p.x, p.z, 3.4); for (const o of caveRockSpots(p)) ob('caverock', o.x, o.z, 0.85); }
 
   // --- Sprungplattformen: drauflaufen → man fliegt zum Zielpunkt ---
   const jumpPads = [

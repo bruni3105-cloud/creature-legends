@@ -86,7 +86,7 @@ function attackCommand(state, e, targetId, dir) {
     let best = null, bd = ab.range + 5;
     for (const o of state.entities) {
       if (o.team === e.team || o.dead || !canSee(e, o)) continue;
-      const d = Math.hypot(o.x - e.x, o.z - e.z);
+      const d = Math.hypot(o.x - e.x, o.z - e.z) - (o.stats?.radius || 0) - (e.stats?.radius || 0); // Rand zu Rand (große Kreaturen, breite Türme)
       if (d < bd) { bd = d; best = o; }
     }
     t = best;
