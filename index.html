@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070b1c">
+<meta name="apple-mobile-web-app-title" content="Creature Legends">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Creature Legends – Prototyp</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="render"></canvas>
+<div id="hud"></div>
+<div id="boot">
+  <div class="boot-card">
+    <b>Creature Legends</b>
+    <span id="boot-msg">Lade Programm-Dateien …</span>
+  </div>
+</div>
+<script>
+  setTimeout(function () {
+    if (!window.__moduleOk) {
+      document.getElementById('boot-msg').innerHTML =
+        '❌ Die Programm-Dateien wurden nicht geladen.<br>Bitte mach einen Screenshot und schick ihn mir.';
+    }
+  }, 9000);
+  window.addEventListener('error', function (e) {
+    var b = document.getElementById('boot');
+    if (b && !b.classList.contains('hidden')) {
+      document.getElementById('boot-msg').innerHTML = '❌ Fehler beim Start:<br><small>' + (e.message || e) + '</small><br>Bitte mach einen Screenshot und schick ihn mir.';
+    }
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var b = document.getElementById('boot');
+    if (b && !b.classList.contains('hidden')) {
+      document.getElementById('boot-msg').innerHTML = '❌ Fehler beim Start:<br><small>' + (e.reason && e.reason.message || e.reason) + '</small><br>Bitte mach einen Screenshot und schick ihn mir.';
+    }
+  });
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
