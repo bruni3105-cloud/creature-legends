@@ -158,6 +158,16 @@ let pick = { me: DEFAULT_PLAYER, foe: DEFAULT_ENEMY, lane: 'mid' };
 let gameMode = 'arena';
 let trainLevel = 1; // Training: gewähltes Level (1 / 4 / 9 / 15)
 let stats = { kills: 0, deaths: 0 }, resultShown = false, matchDone = false;
+// 08.12.: Hinweis, wenn man im Gebüsch steht (Gegner draußen sehen einen dann nicht)
+let brushTag = null, brushOn = false;
+function showBrushTag(on) {
+  if (on === brushOn) return; brushOn = on;
+  if (!brushTag) {
+    brushTag = document.createElement('div'); brushTag.id = 'brush-tag'; brushTag.textContent = '🌿 Im Gebüsch – Gegner draußen sehen dich nicht';
+    document.getElementById('hud').appendChild(brushTag);
+  }
+  brushTag.classList.toggle('on', on);
+}
 window.__cl = { get state() { return state; }, get me() { return me; } }; // nur zum Testen (Simulation am PC)
 function newGame() {
   state = createState();
@@ -451,6 +461,7 @@ function frame() {
   }
   worldView.update(state, pendingEvents, alpha, dt);
   arena.setActiveBrush?.(me.dead ? -1 : me.brush);
+  showBrushTag(!me.dead && me.brush >= 0 && !paused);
   arena.update(dt);
   atmo?.setStorm?.(!!state?.storm?.on); // Kristallwüste: Sandsturm
   atmo?.setRain?.(!!state?.monsoon?.on); // Dschungeltempel: Monsun

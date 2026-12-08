@@ -315,6 +315,12 @@ function buildRift(opt = {}) {
     ? [{ x: -22, z: -4, type: 'blueBuff' }, { x: -25, z: 9, type: 'kroete' }, { x: -18, z: 8, type: 'luchs' }, { x: -4, z: -22, type: 'redBuff' }, { x: 8, z: -18, type: 'motte' }].map(kb)
     : [...campQ, { ...campQ[0], x: campQ[0].z, z: campQ[0].x }, { x: campQ[1].z, z: campQ[1].x, type: 'luchs' }];
   const camps = [...campB, ...campB.map((c) => ({ ...c, x: -c.z, z: -c.x }))].map((c, i) => ({ ...c, id: 'c' + i }));
+  // Dschungeltempel: große Steinköpfe hinter den Boss-Becken sind feste Hindernisse (08.12.: man lief durch sie hindurch)
+  if (TMP) for (const [bx, bz] of [[-12 * K, 12 * K], [12 * K, -12 * K]]) {
+    const l = Math.hypot(bx, bz), ox = bx / l, oz = bz / l;
+    const sz = Math.sign(bz); // Blick zur nahen Basis-Seite (zur Kamera hin), leicht zur Mitte gedreht
+    obstacles.push({ kind: 'stonehead', x: +(bx + ox * 4.6).toFixed(2), z: +(bz + oz * 4.6).toFixed(2), r: 1.35, face: Math.atan2(-0.55 * Math.sign(bx), sz) });
+  }
   return {
     id: opt.id || 'rift', name: opt.name || 'Smaragd-Riss', theme: opt.theme || 'forest', lava: !!opt.lava, crater: opt.layout === 'glut' ? { x: 0, z: 0, r: 6.4 * K } : null,
     // Glutkrater (Wunsch 23.11.): Lava-Regen alle 5 Min, Heimvorteil Feuer (+4 % Schaden, halber Lava-Schaden), Pflanze/Eis −3 % Schaden

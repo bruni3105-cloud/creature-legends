@@ -55,18 +55,62 @@ export function createAtmosphere(scene, camera, engine, effects, notify = () => 
 
   // Monsun (Dschungeltempel): Regen-Striche rund um die Kamera
   let rain = null, raining = false, rainK = 0;
+  // 08.12. (Nutzer: „wenn der Regen kommt, sieht man den Regen nicht“): deutlich größere, dichtere Tropfen,
+  // Spritzer am Boden und dazu eine Regen-Schicht über dem Bild (Striche, dunkler Schleier, ab und zu ein Blitz)
   const makeRain = () => {
-    const ps = new B.ParticleSystem('rain', 260, scene);
+    const ps = new B.ParticleSystem('rain', 1400, scene);
     ps.particleTexture = effects.tex; ps.emitter = motesAt;
-    ps.minEmitBox = new B.Vector3(-16, 12, -12); ps.maxEmitBox = new B.Vector3(16, 14, 16);
-    ps.color1 = new B.Color4(0.7, 0.8, 0.9, 0.5); ps.color2 = new B.Color4(0.6, 0.72, 0.85, 0.35); ps.colorDead = new B.Color4(0.6, 0.7, 0.8, 0);
-    ps.minSize = 0.04; ps.maxSize = 0.07; ps.minScaleY = 6; ps.maxScaleY = 9;
-    ps.minLifeTime = 0.5; ps.maxLifeTime = 0.65;
+    ps.minEmitBox = new B.Vector3(-18, 10, -14); ps.maxEmitBox = new B.Vector3(18, 13, 18);
+    ps.color1 = new B.Color4(0.8, 0.88, 1, 0.75); ps.color2 = new B.Color4(0.7, 0.8, 0.95, 0.6); ps.colorDead = new B.Color4(0.7, 0.8, 0.9, 0);
+    ps.minSize = 0.09; ps.maxSize = 0.14; ps.minScaleY = 7; ps.maxScaleY = 11;
+    ps.minLifeTime = 0.45; ps.maxLifeTime = 0.6;
     ps.direction1 = new B.Vector3(0.4, -1, 0.2); ps.direction2 = new B.Vector3(0.6, -1, 0.3);
-    ps.minEmitPower = 18; ps.maxEmitPower = 22; ps.gravity = new B.Vector3(0, -10, 0);
+    ps.minEmitPower = 20; ps.maxEmitPower = 24; ps.gravity = new B.Vector3(0, -10, 0);
     ps.billboardMode = B.ParticleSystem.BILLBOARDMODE_STRETCHED;
     ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD; ps.emitRate = 0; ps.start();
     return ps;
+  };
+  const makeSplash = () => { // kleine Spritzer am Boden rund um die Kamera
+    const ps = new B.ParticleSystem('splash', 500, scene);
+    ps.particleTexture = effects.tex; ps.emitter = motesAt;
+    ps.minEmitBox = new B.Vector3(-14, 0.05, -10); ps.maxEmitBox = new B.Vector3(14, 0.1, 14);
+    ps.color1 = new B.Color4(0.85, 0.92, 1, 0.8); ps.color2 = new B.Color4(0.75, 0.85, 1, 0.6); ps.colorDead = new B.Color4(0.8, 0.9, 1, 0);
+    ps.minSize = 0.12; ps.maxSize = 0.22; ps.minLifeTime = 0.18; ps.maxLifeTime = 0.3;
+    ps.direction1 = new B.Vector3(-0.5, 1, -0.5); ps.direction2 = new B.Vector3(0.5, 1.6, 0.5);
+    ps.minEmitPower = 1; ps.maxEmitPower = 2; ps.gravity = new B.Vector3(0, -9, 0);
+    ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD; ps.emitRate = 0; ps.start();
+    return ps;
+  };
+  let splash = null;
+  // Regen-Schicht über dem Spielbild (unter den Knöpfen): wird nur gezeichnet, solange es regnet
+  let rc = null, rctx = null, drops = [], flashT = 0, nextFlash = 4;
+  const overlay = (k, dt) => {
+    if (!rc) {
+      rc = document.createElement('canvas'); rc.id = 'rainfx';
+      rc.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none';
+      const hud = document.getElementById('hud'); hud ? hud.parentNode.insertBefore(rc, hud) : document.body.appendChild(rc);
+      rctx = rc.getContext('2d');
+    }
+    if (k <= 0) { if (rc.style.display !== 'none') rc.style.display = 'none'; return; }
+    rc.style.display = 'block';
+    const w = Math.round(window.innerWidth), h = Math.round(window.innerHeight);
+    if (rc.width !== w || rc.height !== h) { rc.width = w; rc.height = h; drops = []; }
+    const want = Math.round(150 * k * Math.max(0.5, Math.min(1.2, (w * h) / 330000)));
+    while (drops.length < want) drops.push({ x: Math.random() * w * 1.2, y: Math.random() * h, l: 14 + Math.random() * 22, v: 900 + Math.random() * 600, a: 0.25 + Math.random() * 0.35 });
+    if (drops.length > want) drops.length = want;
+    rctx.clearRect(0, 0, w, h);
+    rctx.fillStyle = `rgba(14, 28, 44, ${0.26 * k})`; rctx.fillRect(0, 0, w, h); // dunkler, nasser Himmel
+    rctx.lineWidth = 1.4; rctx.lineCap = 'round';
+    const sx = -0.28; // schräg im Wind
+    for (const d of drops) {
+      d.y += d.v * dt; d.x += d.v * dt * sx;
+      if (d.y > h + 20) { d.y = -d.l - Math.random() * 60; d.x = Math.random() * w * 1.25; }
+      rctx.strokeStyle = `rgba(210, 228, 255, ${d.a * k})`;
+      rctx.beginPath(); rctx.moveTo(d.x, d.y); rctx.lineTo(d.x - d.l * sx, d.y - d.l); rctx.stroke();
+    }
+    nextFlash -= dt; // ab und zu ein Wetterleuchten
+    if (nextFlash <= 0 && k > 0.8) { flashT = 0.22; nextFlash = 6 + Math.random() * 7; }
+    if (flashT > 0) { flashT -= dt; rctx.fillStyle = `rgba(230, 240, 255, ${Math.max(0, flashT / 0.22) * 0.35})`; rctx.fillRect(0, 0, w, h); }
   };
 
   let pipe = null;
@@ -75,7 +119,7 @@ export function createAtmosphere(scene, camera, engine, effects, notify = () => 
   return {
     // Kartenstimmung: im Vulkan-Krater aufsteigende Glutfunken statt Pollen/Glühwürmchen
     setTheme(theme) {
-      desert = theme === 'desert'; fogBase = null; stormK = 0; raining = false; rainK = 0; if (rain) { rain.dispose(); rain = null; }
+      desert = theme === 'desert'; fogBase = null; stormK = 0; raining = false; rainK = 0; if (rain) { rain.dispose(); rain = null; } if (splash) { splash.dispose(); splash = null; } if (rc) overlay(0, 0);
       if (theme === 'fjord') { // Frostfjord: Schneeflocken
         motes.color1 = new B.Color4(1, 1, 1, 0.85); motes.color2 = new B.Color4(0.9, 0.95, 1, 0.7); motes.colorDead = new B.Color4(0.9, 0.95, 1, 0);
         motes.gravity = new B.Vector3(0.15, -0.5, 0.05); motes.minSize = 0.06; motes.maxSize = 0.13;
@@ -124,10 +168,13 @@ export function createAtmosphere(scene, camera, engine, effects, notify = () => 
       motesAt.set(target.x, 0, target.z);
       if (rain) { // Regen ein-/ausblenden, dazu etwas dunkler/dichter Nebel
         rainK = Math.max(0, Math.min(1, rainK + (raining ? dt : -dt) * 0.7));
-        rain.emitRate = rainK * 380 * Math.max(0.4, effects.particleScale || 1);
+        rain.emitRate = rainK * 2200 * Math.max(0.4, effects.particleScale || 1);
+        if (!splash) { try { splash = makeSplash(); } catch (e) { splash = null; } }
+        if (splash) splash.emitRate = rainK * 420 * Math.max(0.4, effects.particleScale || 1);
+        overlay(rainK, dt);
         if (fogBase === null && rainK > 0) { fogBase = scene.fogDensity; fogColBase = scene.fogColor.clone(); }
         if (fogBase !== null && !desert) { scene.fogDensity = fogBase * (1 + rainK * 0.9); B.Color3.LerpToRef(fogColBase, rainCol, rainK * 0.6, scene.fogColor); }
-        if (rainK <= 0 && !raining) { rain.dispose(); rain = null; }
+        if (rainK <= 0 && !raining) { rain.dispose(); rain = null; if (splash) { splash.dispose(); splash = null; } overlay(0, dt); }
       }
       if (desert || stormK > 0) {
         if (fogBase === null) { fogBase = scene.fogDensity; fogColBase = scene.fogColor.clone(); }

@@ -503,22 +503,44 @@ export function createArena(scene, engine, effects, notify = () => {}) {
       finish(beam, { x: Math.cos(a) * R, y: 3.75, z: Math.sin(a) * R, ry: -a - Math.PI / 2 }); // quer über dem Durchgang
       beam.convertToFlatShadedMesh(); colorize(beam, stoneColor(4)); put('prop', beam);
     }
-    const head = (x, z, face) => { // großer moosiger Steinkopf mit leuchtenden Augen
-      const m = B.MeshBuilder.CreateBox('stonehead', { width: 2.4, height: 2.8, depth: 2.2 }, scene);
-      finish(m, { x, y: 1.3, z, ry: face });
-      m.convertToFlatShadedMesh(); colorize(m, stoneColor(2.8)); put('prop', m);
-      for (const sgn of [-1, 1]) {
-        const eye = B.MeshBuilder.CreateSphere('eye', { diameter: 0.32, segments: 6 }, scene);
-        const fx = Math.cos(face), fz = -Math.sin(face);
-        eye.position.set(x + Math.sin(face) * 1.12 + fx * sgn * 0.5, 1.9, z + Math.cos(face) * 1.12 + fz * sgn * 0.5);
+    const head = (x, z, face) => { // großer Steinkopf (wie auf der Osterinsel) mit leuchtenden Augen (08.12.: echte Kopfform statt Würfel, fest)
+      const fx = Math.sin(face), fz = Math.cos(face), rx = Math.cos(face), rz = -Math.sin(face); // vorne / rechts
+      const at = (lx, lz) => ({ x: x + fx * lz + rx * lx, z: z + fz * lz + rz * lx });
+      const headCol = (px, py, pz, nx, ny) => { // grauer Stein, nur oben etwas Moos
+        const nse = noise3(px * 2.2, py * 2.2, pz * 2.2, 33);
+        let c = STONE.map((k) => k * (0.78 + nse * 0.3));
+        c = mix(c, MOSS, sstep(0.75, 0.95, ny + (nse - 0.5) * 0.3) * 0.55 + sstep(0.65, 0.2, py / 3.4) * 0.12 * nse);
+        return c.map((k) => k * (0.62 + 0.38 * clamp01(py / 1.8)));
+      };
+      const piece = (m, lx, y, lz, o = {}) => { const q = at(lx, lz); finish(m, { x: q.x, y, z: q.z, ry: face + (o.ry || 0), rx: o.rx || 0, rz: o.rz || 0, sx: o.sx || 1, sy: o.sy || 1, sz: o.sz || 1 }); m.convertToFlatShadedMesh(); colorize(m, headCol); put('prop', m); };
+      const base = B.MeshBuilder.CreateCylinder('shBase', { height: 0.45, diameterTop: 3.0, diameterBottom: 3.4, tessellation: 4 }, scene);
+      piece(base, 0, 0.22, 0, { ry: Math.PI / 4 });
+      const skull = B.MeshBuilder.CreateCylinder('shSkull', { height: 3.0, diameterTop: 2.5, diameterBottom: 2.75, tessellation: 4 }, scene); // kantiger, langer Kopf
+      piece(skull, 0, 1.95, -0.05, { ry: Math.PI / 4, sz: 0.82 });
+      const brow = B.MeshBuilder.CreateBox('shBrow', { width: 1.95, height: 0.38, depth: 0.5 }, scene);
+      piece(brow, 0, 2.55, 0.78);
+      const nose = B.MeshBuilder.CreateCylinder('shNose', { height: 1.15, diameterTop: 0.35, diameterBottom: 0.75, tessellation: 3 }, scene);
+      piece(nose, 0, 1.85, 0.86, { ry: Math.PI, sz: 0.9 });
+      const lip = B.MeshBuilder.CreateBox('shLip', { width: 1.1, height: 0.22, depth: 0.32 }, scene);
+      piece(lip, 0, 1.08, 0.86);
+      const chin = B.MeshBuilder.CreateBox('shChin', { width: 1.5, height: 0.5, depth: 0.45 }, scene);
+      piece(chin, 0, 0.72, 0.74);
+      for (const sg of [-1, 1]) {
+        const ear = B.MeshBuilder.CreateBox('shEar', { width: 0.26, height: 1.35, depth: 0.45 }, scene);
+        piece(ear, sg * 1.0, 2.0, 0.05);
+      }
+      for (const sgn of [-1, 1]) { // dunkle Augenhöhlen + leuchtende Augen
+        const sock = B.MeshBuilder.CreateBox('shSock', { width: 0.5, height: 0.32, depth: 0.12 }, scene);
+        const q = at(sgn * 0.5, 0.97); finish(sock, { x: q.x, y: 2.24, z: q.z, ry: face }); sock.convertToFlatShadedMesh();
+        colorize(sock, () => [0.08, 0.1, 0.09]); put('prop', sock);
+        const eye = B.MeshBuilder.CreateSphere('eye', { diameter: 0.26, segments: 6 }, scene);
+        const e = at(sgn * 0.5, 1.03);
+        eye.position.set(e.x, 2.24, e.z); eye.scaling.y = 0.55;
         eye.material = glowEyeMat; eye.isPickable = false;
       }
     };
     const glowEyeMat = new B.StandardMaterial('eyeMat', scene); glowEyeMat.emissiveColor = col('#7affc0'); glowEyeMat.disableLighting = true;
-    for (const b of Object.values(L.map.bosses || {})) {
-      const l = Math.hypot(b.x, b.z) || 1, ox = b.x / l, oz = b.z / l; // hinter dem Becken, zur Kartenmitte schauend
-      head(b.x + ox * 4.6, b.z + oz * 4.6, Math.atan2(-ox, -oz));
-    }
+    for (const o of L.map.obstacles || []) if (o.kind === 'stonehead') head(o.x, o.z, o.face); // hinter dem Becken, zur Kartenmitte schauend
   }
 
   // Sturmarchipel: Plattform des Sturm-Monuments in der Mitte (4 Säulen mit Wimpeln)

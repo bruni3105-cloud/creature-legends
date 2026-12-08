@@ -7,7 +7,7 @@
 
 export const ANIMS = ['idle', 'run', 'attack', 'cast', 'hit', 'death', 'evolve'];
 
-const ACTION_TIME = { attack: 0.34, cast: 0.55, hit: 0.28, evolve: 1.3, dash: 0.24 };
+const ACTION_TIME = { attack: 0.42, cast: 0.55, hit: 0.28, evolve: 1.3, dash: 0.24 };
 const ease = (x) => x * x * (3 - 2 * x);
 
 export class ProceduralAnimator {
@@ -204,14 +204,20 @@ export class ProceduralAnimator {
             p.body.rotation.x -= 0.35 * hit;
             p.body.rotation.y += 0.5 * hit * this.attackSide;
           } else if (p.gait === 'biped' && p.arms.length) { // Faustschlag
-            const arm = p.arms[this.attackSide > 0 ? 1 : 0];
-            arm.rotation.x = 0.6 * wind - 1.7 * hit;
-            if (arm.metadata?.elbow) arm.metadata.elbow.rotation.x = -1.4 * wind * (1 - hit) - 0.1;
-            p.body.rotation.y += -0.3 * wind * this.attackSide + 0.4 * hit * this.attackSide;
+            // 08.12. (Nutzer: Angriff sieht man nicht richtig): weiter ausholen, mit dem ganzen Körper nach vorn werfen
+            const arm = p.arms[this.attackSide > 0 ? 1 : 0], other = p.arms[this.attackSide > 0 ? 0 : 1];
+            arm.rotation.x = 1.1 * wind - 2.1 * hit;
+            if (arm.metadata?.elbow) arm.metadata.elbow.rotation.x = -1.6 * wind * (1 - hit) - 0.1;
+            if (other && other !== arm) other.rotation.x += 0.6 * hit - 0.3 * wind;
+            p.body.rotation.y += -0.55 * wind * this.attackSide + 0.7 * hit * this.attackSide;
+            p.body.rotation.x += -0.12 * wind + 0.28 * hit;
+            p.body.position.z = -0.12 * wind + 0.34 * hit;
+            p.body.position.y -= 0.06 * hit;
+            p.head.rotation.x += 0.15 * hit;
           } else {
-            p.body.position.z = -0.1 * wind + 0.24 * hit;
-            p.head.rotation.x += 0.3 * wind - 0.45 * hit;
-            p.body.rotation.x += -0.1 * wind + 0.12 * hit;
+            p.body.position.z = -0.16 * wind + 0.36 * hit;
+            p.head.rotation.x += 0.4 * wind - 0.6 * hit;
+            p.body.rotation.x += -0.16 * wind + 0.2 * hit;
             p.arms.forEach((a) => { a.rotation.x += -1.4 * hit; });
             p.wings.forEach((w) => { const sd = w.metadata?.side ?? 1; w.rotation.z = sd * (0.8 * wind - 0.6 * hit); });
           }

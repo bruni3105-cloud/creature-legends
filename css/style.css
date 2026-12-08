@@ -769,3 +769,8 @@ button.danger { border-color: #ff6b6b !important; color: #ffb0b0; }
 #menu .m-log[hidden] { display: none; }
 #menu .m-row button { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
 .sv-cloud { font-size: 11.5px; margin: 4px 0 6px; color: #bfe6ff; }
+
+/* 08.12.: Hinweis im Gebüsch */
+#brush-tag { position: absolute; left: 50%; top: calc(var(--pad-t, 0px) + 92px); transform: translate(-50%, -6px); padding: 5px 12px; border-radius: 14px;
+  background: rgba(20, 60, 30, 0.78); color: #d8ffd0; font-size: 13px; font-weight: 700; pointer-events: none !important; opacity: 0; transition: opacity 0.25s, transform 0.25s; white-space: nowrap; }
+#brush-tag.on { opacity: 1; transform: translate(-50%, 0); }

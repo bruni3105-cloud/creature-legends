@@ -92,7 +92,7 @@ function attackCommand(state, e, targetId, dir) {
     t = best;
   }
   if (!t) { cast(state, e, 'A', null); return; }
-  const d = Math.hypot(t.x - e.x, t.z - e.z);
+  const d = Math.hypot(t.x - e.x, t.z - e.z) - (t.stats?.radius || 0); // bis zum Rand (Türme/Nexus sind breit – 08.12.: Golem lief nur um den Turm herum)
   if (d <= ab.range - 0.5) cast(state, e, 'A', null);
   else if (e.move.mode !== 'dir') e.move = { mode: 'attack', x: t.x, z: t.z, target: t.id };
 }
@@ -232,7 +232,7 @@ function updateEntity(state, e, dt) {
         if (!t || t.dead || !canSee(e, t)) m.mode = null;
         else {
           m.x = t.x; m.z = t.z;
-          if (Math.hypot(t.x - e.x, t.z - e.z) <= kitOf(e).A.range - 0.5) { m.mode = null; cast(state, e, 'A', null); }
+          if (Math.hypot(t.x - e.x, t.z - e.z) - (t.stats?.radius || 0) <= kitOf(e).A.range - 0.5) { m.mode = null; cast(state, e, 'A', null); }
         }
       }
       if (m.mode) {
@@ -240,7 +240,7 @@ function updateEntity(state, e, dt) {
         if (d < 0.15) m.mode = null;
         else if (sp > 0) {
           const s = Math.min(sp, d / dt);
-          const st = steer(state, e, dx / d, dz / d, d);
+          const st = steer(state, e, dx / d, dz / d, d, m.mode === 'attack' ? m.target : null); // das Ziel selbst nicht umlaufen
           vx = st.x * s; vz = st.z * s;
         }
       }
@@ -259,7 +259,7 @@ function updateEntity(state, e, dt) {
 
 // Ausweichen beim Laufen: Steht ein Hindernis, Turm oder Nexus genau im Weg, seitlich daran vorbei steuern
 // (sonst würde man frontal dagegen laufen und hängen bleiben)
-export function steer(state, e, nx, nz, dToGoal) {
+export function steer(state, e, nx, nz, dToGoal, skipId = null) {
   if (e.immobile) return { x: nx, z: nz };
   const r = e.stats.radius;
   let best = null, bestAlong = Infinity;
@@ -273,7 +273,7 @@ export function steer(state, e, nx, nz, dToGoal) {
     bestAlong = along; best = { side, R };
   };
   for (const o of ARENA.obstacles) check(o.x, o.z, o.r);
-  for (const o of state.entities) if (o.immobile && !o.dead) check(o.x, o.z, o.stats.radius);
+  for (const o of state.entities) if (o.immobile && !o.dead && o.id !== skipId) check(o.x, o.z, o.stats.radius);
   if (!best) return { x: nx, z: nz };
   // an der Seite vorbei, auf der das Hindernis weniger im Weg ist
   const s = best.side >= 0 ? 1 : -1; // vom Hindernis weg (t zeigt auf die Seite, auf der es nicht liegt)
