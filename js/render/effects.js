@@ -278,6 +278,7 @@ export function createEffects(scene) {
   // Bewegung / Geschoss: leuchtende Spur hinter einem Körper
   fx.trail = (node, hex, opts = {}) => {
     try {
+      node.computeWorldMatrix?.(true); // Lage aktuell, sonst beginnt die Spur am alten Ort
       const t = new B.TrailMesh('trail', node, scene, opts.width ?? 0.5, opts.length ?? 18, true);
       const m = glowMat('trailMat', hex, opts.alpha ?? 0.55); m.backFaceCulling = false;
       t.material = m; t.isPickable = false;

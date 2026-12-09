@@ -128,7 +128,7 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
   };
   // Ohne eigenen Look: Form nach Element
   const EL_PROJ = { F: 'ember', W: 'water', P: 'petal', L: 'feather', G: 'sand', S: 'soul', E: 'spark', D: 'crystal', I: 'frost', K: 'punch' };
-  function makeProjectile(p, cols) {
+  function makeProjectile(p, cols, alpha = 1) {
     const look = PROJ_LOOK[p.fx] || (p.fx !== 'minion' && PROJ_LOOK[EL_PROJ[p.element]]) || { mesh: 'sphere', size: 0.32 };
     const size = look.size * (p.big ? 1.2 : 1);
     let mesh;
@@ -161,6 +161,8 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
       r.parent = mesh; r.rotation.x = Math.PI / 2; r.position.z = -0.35 - i * 0.45; r.isPickable = false;
       r.material = projMat('#e6f0ff'); rings.push(r);
     }
+    // Erst an den Startpunkt setzen, DANN die Lichtspur anhängen – sonst zieht sie einen Strahl vom Kartenmittelpunkt her (Fehler 09.12.)
+    { const st = p.speed / 30; mesh.position.set(p.x - p.dx * st * (1 - alpha), 0.75, p.z - p.dz * st * (1 - alpha)); mesh.rotation.y = Math.PI / 2 - Math.atan2(p.dz, p.dx); mesh.computeWorldMatrix(true); }
     // 09.12.: Leuchthof und Lichtspur in der Elementfarbe (Fähigkeiten etwas größer als Grundangriffe)
     let halo = null, ribbon = null;
     if (p.fx !== 'minion' && p.element && p.element !== 'N') {
@@ -184,7 +186,7 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
       let v = projectiles.get(p.id);
       const cols = colsOf(p.element);
       if (!v) {
-        v = makeProjectile(p, cols);
+        v = makeProjectile(p, cols, alpha);
         projectiles.set(p.id, v);
       }
       if (v.spin) { v.mesh.rotation.x += v.spin; v.mesh.rotation.z += v.spin * 0.7; }

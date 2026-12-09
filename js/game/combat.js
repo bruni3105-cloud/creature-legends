@@ -20,7 +20,7 @@ export function hit(state, attacker, target, baseDamage, opts = {}) {
   // Wie in LoL: Fähigkeiten treffen keine Türme und keinen Nexus – nur Grundangriffe (A)
   if (target.structure && attacker.kind === 'creature' && (opts.sp || opts.dot)) return 0;
   // Türme nur aus ihrer eigenen Reichweite angreifbar (sonst könnte man sie gefahrlos von außen beschießen)
-  if (target.kind === 'tower' && attacker.kind === 'creature' && Math.hypot(attacker.x - target.x, attacker.z - target.z) > towerRange() + target.stats.radius + 0.3) {
+  if (target.kind === 'tower' && (attacker.kind === 'creature' || attacker.kind === 'clone') && Math.hypot(attacker.x - target.x, attacker.z - target.z) > towerRange() + 0.3 && !TALENTS[attacker.def.talent?.id]?.siegeRange) { // 09.12.: gleiche Messung wie der Turm selbst (Mitte zu Mitte) – sonst konnte man knapp außerhalb schießen, ohne beschossen zu werden
     emit(state, 'avoid', { id: target.id, by: attacker.id, shielded: true }); return 0;
   }
   // Battle Royale: in der Sammelphase (erste 60 s) können sich Kreaturen nicht gegenseitig verletzen

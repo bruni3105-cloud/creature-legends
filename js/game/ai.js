@@ -250,7 +250,7 @@ export function updateLaneAI(state, ai, dt) {
     }
   }
   if (best) {
-    const d = dist2(best, e), reach = (best.kind === 'tower' ? Math.min(kit.A.range, TR() - 0.3) : kit.A.range) - 0.6 + (best.stats.radius || 0);
+    const d = dist2(best, e), reach = best.kind === 'tower' ? Math.min(kit.A.range - 0.6 + best.stats.radius, TR() - 0.4) : kit.A.range - 0.6 + (best.stats.radius || 0);
     const a = { x: (best.x - e.x) / (d || 1), z: (best.z - e.z) / (d || 1) };
     if (d > reach) sendCommand(state, Cmd.moveTo(e.id, best.x - a.x * (reach - 0.5), best.z - a.z * (reach - 0.5)));
     else {

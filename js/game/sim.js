@@ -1,7 +1,7 @@
 // Ein Takt der Spiellogik. Läuft ohne Grafik – genau so könnte er auf einem Server laufen.
 import { CONFIG, ARENA } from '../data/config.js';
 import { clampInside, edgeDist } from '../data/maps.js';
-import { laneTick } from './lane.js';
+import { laneTick, towerRange } from './lane.js';
 import { updateVision, canSee } from './vision.js';
 import { STATUS } from '../data/elements.js';
 import { emit, entityById, roleOf, kitOf } from './state.js';
@@ -93,9 +93,16 @@ function attackCommand(state, e, targetId, dir) {
     t = best;
   }
   if (!t) { cast(state, e, 'A', null); return; }
-  const d = Math.hypot(t.x - e.x, t.z - e.z) - (t.stats?.radius || 0); // bis zum Rand (Türme/Nexus sind breit – 08.12.: Golem lief nur um den Turm herum)
-  if (d <= ab.range - 0.5) cast(state, e, 'A', null);
+  if (inReach(e, t)) cast(state, e, 'A', null);
   else if (e.move.mode !== 'dir') e.move = { mode: 'attack', x: t.x, z: t.z, target: t.id };
+}
+
+// In Angriffsreichweite? Bis zum Rand gemessen (Türme/Nexus sind breit – 08.12.: Golem lief nur um den Turm herum).
+// Türme nur aus deren eigener Reichweite (Mitte zu Mitte, wie der Turm zielt) – 09.12.: Flammfuchs schoss von knapp außerhalb
+function inReach(e, t) {
+  if (Math.hypot(t.x - e.x, t.z - e.z) - (t.stats?.radius || 0) > kitOf(e).A.range - 0.5) return false;
+  if (t.kind === 'tower' && !TALENTS[e.def.talent?.id]?.siegeRange && Math.hypot(t.x - e.x, t.z - e.z) > towerRange() - 0.2) return false;
+  return true;
 }
 
 function runScheduled(state) {
@@ -237,7 +244,7 @@ function updateEntity(state, e, dt) {
         if (!t || t.dead || !canSee(e, t)) m.mode = null;
         else {
           m.x = t.x; m.z = t.z;
-          if (Math.hypot(t.x - e.x, t.z - e.z) - (t.stats?.radius || 0) <= kitOf(e).A.range - 0.5) { m.mode = null; cast(state, e, 'A', null); }
+          if (inReach(e, t)) { m.mode = null; cast(state, e, 'A', null); }
         }
       }
       if (m.mode) {
