@@ -14,7 +14,8 @@ export const CONFIG = {
   maxLevel: 20,               // Entschieden am 18.11.2026: Level 1–20
   evolveLevels: [4, 9, 15],   // Entwicklungen bei Level 4, 9 und 15
   futureEvolveLevels: [4, 9, 15], // (alter Name, gleiche Werte)
-  rUnlockLevel: 4,            // Spezialattacke R ist bis zur ersten Entwicklung gesperrt
+  rUnlockLevel: 4,
+  lateStart: 960,             // Klassisch: Spätphase ab Minute 16 (09.12., Nutzer: Matches 20–25 Min; vorher Minute 20)            // Spezialattacke R ist bis zur ersten Entwicklung gesperrt
   xpForLevel: (L) => 70 + 38 * (L - 1), // Insel-Arena: Erfahrung für den nächsten Level
   pvpMul: 0.4,                // Klassisch/Brücke: weniger Schaden zwischen Kreaturen (Duelle ~5–10 s statt 1–3 s, Wunsch 23.11.)
   pvpHitCap: 0.12,            // … und ein einzelner Treffer nimmt höchstens 12 % der Lebenspunkte

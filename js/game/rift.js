@@ -48,6 +48,8 @@ export function setupRift(state, picks, difficulty = 0.6) {
   const all = bridge ? Array(size).fill('mid') : size === 5 ? (ARENA.lanes.mid2 ? ['top', 'mid', 'mid2', 'bot', 'jungle'] : ['top', 'mid', 'bot', 'bot', 'jungle']) : [...LANES]; // Glutkrater: zwei Mid-Lanes
   const otherLanes = all.slice(); otherLanes.splice(otherLanes.indexOf(myLane), 1);
   state.teamSize = size;
+  // 09.12.: 5 gegen 5 dauerte bis zu 36 Min → Gebäude etwas schwächer (mehr Angreifer pro Turm)
+  if (size === 5 && !bridge) for (const u of state.entities) if (u.structure || u.kind === 'nexus') { u.maxHp = Math.round(u.maxHp * 0.85); u.hp = u.maxHp; }
   const team = { blue: [], red: [] };
   const ais = [];
   const add = (id, side, lane, controller) => {

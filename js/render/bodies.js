@@ -1680,5 +1680,8 @@ export function buildUnitBody(scene, kind, team, name) {
   }
   k.finalize();
   if (sm) k.meshes.push(...sm.meshes);
+  // 09.12.: Bei Türmen, Inhibitoren und Nexus sind Teile der glatten Oberseite nach innen gedreht → sie wurden weggelassen
+  // und man sah schwarz-weiße Streifen (Nutzer bestätigt am iPhone). Beidseitig zeichnen und beleuchten behebt das.
+  if (sm && (kind === 'tower' || kind === 'inhib' || kind === 'nexus')) for (const m of sm.meshes) if (m.material && m.material !== k.mats.glow) { m.material.backFaceCulling = false; m.material.twoSidedLighting = true; }
   return { root: k.root, meshes: k.meshes, mats: k.mats, eyes: k.eyesList, nodes: k.nodeList, smooth: !!sm, skeleton: sm?.skel || null, ...parts, arms: parts.arms || [], wings: parts.wings || [] };
 }

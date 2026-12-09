@@ -277,7 +277,7 @@ export function onUnitDeath(state, target, attacker) {
 
 export function laneTick(state, dt) {
   if (!state.lane || state.over) return;
-  if (state.rift && !state.bridge && !state.latePhase && state.time > 1200) { state.latePhase = true; emit(state, 'latePhase', {}); } // Minute 20
+  if (state.rift && !state.bridge && !state.latePhase && state.time > CONFIG.lateStart) { state.latePhase = true; emit(state, 'latePhase', {}); } // Minute 20
   state.lane.waveT -= dt;
   if (state.lane.waveT <= 0) { state.lane.waveT = ARENA.waveEvery ?? LANE.waveEvery; spawnWave(state); }
   if (state.jungle) jungleTick(state, dt);

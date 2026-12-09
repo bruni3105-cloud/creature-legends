@@ -39,7 +39,7 @@ export function hit(state, attacker, target, baseDamage, opts = {}) {
   let d = baseDamage * attacker.stats.power * eff * CONFIG.hpScale;
   // Brücken-Arena: Bauwerke werden mit der Zeit schwächer (ab 7 Min: +100 % je 2,5 Min), damit Matches nach 10–15 Min enden
   if (state.bridge && target.structure && state.time > 420) d *= 1 + (state.time - 420) / 150;
-  else if (state.rift && target.structure && state.time > 1200) d *= 1 + (state.time - 1200) / 160; // ab Minute 20 werden Gebäude brüchig → kein endloses Patt
+  else if (state.rift && target.structure && state.time > CONFIG.lateStart) d *= 1 + (state.time - CONFIG.lateStart) / 120; // ab Minute 20 werden Gebäude brüchig → kein endloses Patt
 
   // Kreatur gegen Kreatur (Klassisch/Brücke): weniger Schaden, damit Duelle nicht nach 1–2 Treffern vorbei sind (Wunsch 23.11.)
   if ((state.rift || state.royale) && target.kind === 'creature' && (attacker.kind === 'creature' || attacker.kind === 'companion')) d *= (CONFIG.pvpMul ?? 1) * (state.royale ? 0.38 : 1); // Battle Royale: Kämpfe länger, Flucht möglich (Match soll 8–10 Min dauern)
@@ -260,7 +260,7 @@ export function kill(state, target, attacker) {
   target.dead = true;
   target.hp = 0;
   target.deaths++;
-  target.respawnT = CONFIG.respawnTime + (state.bridge ? 2.2 * target.level : state.rift ? 2 * target.level + Math.max(0, state.time - 1200) / 20 /* Spätspiel: ab Minute 20 längere Wartezeit (+3 s je Minute) → Schlussangriffe gelingen */ : state.lane ? 1.5 * target.level : 0);
+  target.respawnT = CONFIG.respawnTime + (state.bridge ? 2.2 * target.level : state.rift ? 2 * target.level + Math.max(0, state.time - CONFIG.lateStart) / 20 /* Spätspiel: ab Minute 20 längere Wartezeit (+3 s je Minute) → Schlussangriffe gelingen */ : state.lane ? 1.5 * target.level : 0);
   target.dash = null; target.blockT = 0;
   target.recallT = 0;
   target.shieldHp = 0; target.shieldT = 0; target.shieldFx = null; target.guardT = 0; target.counterT = 0; target.hot = null;
