@@ -85,7 +85,7 @@ export function createHud(root) {
   const barsEl = $('#bars', root);
   const floatersEl = $('#floaters', root);
   const bars = new Map();
-  let floaters = [];
+  let floaters = []; const dmgAcc = new Map(); // gesammelte Kleinst-Schäden je Ziel
   const handlers = {};
 
   // Mitspieler-Liste (links unter der eigenen Karte)
@@ -376,10 +376,10 @@ export function createHud(root) {
     towerFeed(tower, myTeam) {
       feed(`🗼 ${tower.team === myTeam ? 'Euer' : 'Gegnerischer'} Turm (${{ top: 'Top', mid: 'Mid', bot: 'Bot' }[tower.laneName] || 'Basis'}) zerstört`, tower.team !== myTeam);
     },
-    showHowto() {
+    showHowto(ms = 7000) {
       const el = $('#howto', root);
       el.hidden = false;
-      clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 7000);
+      clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, ms);
     },
     update(state, me, foe) {
       boardState = state; boardMe = me;
@@ -485,6 +485,13 @@ export function createHud(root) {
     },
 
     damageNumber(e, amount, o = {}) {
+      // 09.12.: Brennen/Gift/Bluten und Kleinsttreffer werden gesammelt und nur alle 0,5 s als eine Zahl gezeigt (kein Zahlensalat)
+      if (o.dot || amount < 5) {
+        const k = e.id + (o.mine ? 'm' : '');
+        const acc = dmgAcc.get(k) || { e, sum: 0, t: 0, mine: o.mine };
+        acc.sum += amount; dmgAcc.set(k, acc);
+        return;
+      }
       amount = Math.round(amount); // nie „-0.7979999…“
       if (amount < 1) return;
       const cls = o.dot ? 'dot' : o.blocked ? 'blocked' : o.eff > 1 ? 'super' : o.eff < 1 ? 'weak' : '';
@@ -500,6 +507,13 @@ export function createHud(root) {
     },
 
     tickFloaters(dt, posFn) {
+      for (const [k, a] of dmgAcc) {
+        a.t += dt;
+        if (a.t < 0.5) continue;
+        dmgAcc.delete(k);
+        const n = Math.round(a.sum);
+        if (n >= 1 && !a.e.dead) hud.floatText(a.e, '-' + n, null, false, 'dot' + (a.mine ? ' mine' : ''));
+      }
       floaters = floaters.filter((f) => {
         f.t += dt;
         if (f.t >= f.life) { f.el.remove(); return false; }

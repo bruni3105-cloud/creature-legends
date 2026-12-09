@@ -23,6 +23,7 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
   const v3 = (x, y, z) => new B.Vector3(x, y, z);
   const colsOf = (el) => ELEMENTS[el].fx;
 
+  const OUTLINE = new B.Color3(1, 0.92, 0.55);
   function projMat(hex) {
     if (!projMats[hex]) projMats[hex] = hex.endsWith('_h') ? effects.glowMat('projHalo', hex.slice(0, -2), 0.28) : effects.glowMat('proj' + hex, hex, 1);
     return projMats[hex];
@@ -973,6 +974,11 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
 
   function syncAura(v) {
     const e = v.e;
+    // 09.12.: eigene Kreatur mit hellem Umriss, damit man sie sofort findet (auch dunkle Kreaturen auf dunklem Boden)
+    if (e.id === playerId && v.model && v._outlineModel !== v.model) {
+      v._outlineModel = v.model;
+      if (!v.model.sprite) for (const m of v.model.meshes || []) if (m.getTotalVertices?.() > 0) { m.renderOutline = true; m.outlineColor = OUTLINE; m.outlineWidth = 0.035; }
+    }
     // 09.12.: Leuchtspur beim Sprinten/Springen in der Elementfarbe
     const dashing = !!e.dash && !e.dead && !v._hidden;
     if (dashing && !v._dashTrail) {

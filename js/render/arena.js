@@ -1286,7 +1286,10 @@ export function createArena(scene, engine, effects, notify = () => {}) {
       dTex.hasAlpha = true;
       const dMat = new B.StandardMaterial('decalMat', scene);
       dMat.diffuseTexture = dTex;
-      dMat.transparencyMode = B.Material.MATERIAL_ALPHATEST;
+      // 09.12.: Alpha-Test griff auf manchen Geräten nicht → Laub, Klee und Steinplatten erschienen als helle Vierecke.
+      // Jetzt weich überblendet (Deckkraft aus dem Bild), das funktioniert überall.
+      dMat.transparencyMode = B.Material.MATERIAL_ALPHABLEND;
+      dMat.useAlphaFromDiffuseTexture = true;
       dMat.alphaCutOff = 0.45;
       dMat.specularColor = B.Color3.Black();
       dMat.zOffset = -1;

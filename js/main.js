@@ -333,7 +333,9 @@ const select = createSelect(hudRoot, {
       restart();
       paused = false;
       crumb(`Match startet: ${MODES[gameMode]?.name || gameMode} ${state.teamSize ? state.teamSize + 'v' + state.teamSize : ''} (${QUALITY[quality].label}, Ton ${soundLevel()} ${audioState()}, Musik ${musicLevel()})`);
-      if (firstStart) { hud.showHowto(); firstStart = false; }
+      // 09.12.: Steuerungs-Hinweis nur in den ersten Matches (und kürzer); später über 🎮 im Menü
+      if (firstStart && (save.matches || 0) < 3) hud.showHowto(4000);
+      firstStart = false;
     });
   },
 });
