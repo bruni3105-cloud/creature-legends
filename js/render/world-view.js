@@ -1,5 +1,6 @@
 // Verbindet Spielzustand und 3D-Darstellung: erzeugt Figuren, Geschosse und Zonen,
 // und reagiert auf Ereignisse (Treffer, Fähigkeiten, Level, Entwicklung).
+import { ELEMENT_UI } from '../ui/ability-icons.js';
 import { ELEMENTS } from '../data/elements.js';
 import { ARENA } from '../data/config.js';
 import { CreatureView } from './creature-view.js';
@@ -23,7 +24,7 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
   const colsOf = (el) => ELEMENTS[el].fx;
 
   function projMat(hex) {
-    if (!projMats[hex]) projMats[hex] = effects.glowMat('proj' + hex, hex, 1);
+    if (!projMats[hex]) projMats[hex] = hex.endsWith('_h') ? effects.glowMat('projHalo', hex.slice(0, -2), 0.28) : effects.glowMat('proj' + hex, hex, 1);
     return projMats[hex];
   }
 
@@ -159,12 +160,20 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
       r.parent = mesh; r.rotation.x = Math.PI / 2; r.position.z = -0.35 - i * 0.45; r.isPickable = false;
       r.material = projMat('#e6f0ff'); rings.push(r);
     }
+    // 09.12.: Leuchthof und Lichtspur in der Elementfarbe (Fähigkeiten etwas größer als Grundangriffe)
+    let halo = null, ribbon = null;
+    if (p.fx !== 'minion' && p.element && p.element !== 'N') {
+      if (p.sp) mesh.scaling.scaleInPlace(1.25);
+      halo = B.MeshBuilder.CreateSphere('projHalo', { diameter: size * (p.sp ? 2.6 : 2.1), segments: 8 }, scene);
+      halo.parent = mesh; halo.isPickable = false; halo.material = projMat(cols[1] + '_h');
+      ribbon = effects.trail(mesh, cols[1], { width: size * (p.sp ? 1.1 : 0.8), length: p.sp ? 16 : 10, alpha: 0.5 });
+    }
     const trail = effects.stream(mesh, {
       element: p.fx === 'minion' ? null : p.element,
       colors: look.trail || cols, rate: look.rate || (p.sp ? 110 : 70), capacity: 90,
       minSize: size * 0.4, maxSize: size * 0.95, minLife: 0.12, maxLife: look.life || (p.fx === 'soulstream' ? 0.5 : 0.3), rise: look.rise ?? 0.8, radius: size * 0.25,
     });
-    return { mesh, trail, spin: look.spin || 0, wobble: !!look.wobble, rings };
+    return { mesh, trail, spin: look.spin || 0, wobble: !!look.wobble, rings, halo, ribbon };
   }
 
   function syncProjectiles(state, alpha) {
@@ -186,7 +195,7 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
       if (!v.spin) v.mesh.rotation.y = Math.PI / 2 - Math.atan2(p.dz, p.dx);
     }
     for (const [id, v] of projectiles) {
-      if (!alive.has(id)) { effects.retire(v.trail, 0.4); v.mesh.dispose(); projectiles.delete(id); }
+      if (!alive.has(id)) { effects.retire(v.trail, 0.4); effects.dropTrail(v.ribbon, 0.25); v.mesh.dispose(); projectiles.delete(id); }
     }
   }
 
@@ -449,6 +458,12 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
         { // Element-Muster kurz am Boden (Flammenkranz, Wellen, Blätter, Wirbel, Risse …), damit man sieht, welches Element trifft
           const el = ev.element || (e && e.def.element);
           if (el && el !== 'N' && ev.r > 0.6 && ev.r < 7) { const d = effects.decal(ev.x, ev.z, ev.r, cols[1], 0.4, el); effects.flash(d, { dur: 0.6, grow: 0.12 }); }
+          // 09.12.: Flächenangriff wie eine Explosion – Element steigt am Rand auf, Lichtblitz in der Mitte, kräftige Druckwelle
+          if (el && el !== 'N' && ev.r > 0.6 && !ev.band && ev.fx !== 'kick') {
+            effects.blastEdge(ev.x, ev.z, ev.r, { element: el, colors: cols });
+            if (ev.r >= 1.4) effects.pillar(ev.x, ev.z, Math.min(ev.r * 0.55, 2.2), cols[2]);
+            effects.ring(ev.x, ev.z, { color: cols[1], from: 0.2, to: ev.r * 1.05, dur: 0.35, thickness: 0.22 });
+          }
         }
         if (ev.band) { effects.ring(ev.x, ev.z, { color: cols[2], from: ev.r * 0.92, to: ev.r * 1.05, dur: 0.25, thickness: 0.22 }); break; }
         switch (ev.fx) {
@@ -573,6 +588,14 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
       }
       case 'melee': { // Nahkampf: Tritt, Faust, Funkenstoß
         const hitPos = v3(ev.x, 0.7, ev.z);
+        if (ev.fx !== 'zap' && e && e.kind === 'creature') { // 09.12.: sichtbarer Hieb in der Elementfarbe
+          const dx = ev.x - e.x, dz = ev.z - e.z, dl = Math.hypot(dx, dz);
+          const dir = dl > 0.05 ? Math.atan2(dz, dx) : Math.atan2(ev.dz || 0, ev.dx || 1);
+          const R = Math.max(0.9, Math.min(2.4, dl || 1.1)), sc = e.def.stages[e.stage].scale;
+          const side = (ev.id + Math.floor(performance.now() / 300)) % 2 ? 1 : -1;
+          effects.slash(e.x, e.z, dir, cols[1], { r: R, y: 0.7 * sc, tilt: 0.6 * side, thick: 0.2 * Math.min(1.4, sc), span: 2.1 });
+          effects.slash(e.x, e.z, dir, cols[2], { r: R * 0.97, y: 0.7 * sc, tilt: 0.6 * side, thick: 0.08, span: 1.8, dur: 0.16 });
+        }
         if (ev.fx === 'zap' && e) {
           const dx = ev.x - e.x, dz = ev.z - e.z, dl = Math.hypot(dx, dz) || 1;
           const m = B.MeshBuilder.CreateBox('zap', { width: 0.12, height: 0.12, depth: dl }, scene);
@@ -950,14 +973,25 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
 
   function syncAura(v) {
     const e = v.e;
+    // 09.12.: Leuchtspur beim Sprinten/Springen in der Elementfarbe
+    const dashing = !!e.dash && !e.dead && !v._hidden;
+    if (dashing && !v._dashTrail) {
+      const sc = e.def.stages[e.stage].scale;
+      const anchor = new B.TransformNode('dashAnchor', scene); anchor.parent = v.root; anchor.position.y = 0.75 * sc;
+      v._dashAnchor = anchor;
+      v._dashTrail = effects.trail(anchor, (ELEMENT_UI[e.def.element] || colsOf(e.def.element))[1], { width: 0.8 * sc, length: 24, alpha: 0.42, noGlow: true });
+    } else if (!dashing && v._dashTrail) {
+      effects.dropTrail(v._dashTrail, 0.35); const a = v._dashAnchor; setTimeout(() => a.dispose(), 400);
+      v._dashTrail = null; v._dashAnchor = null;
+    }
     const kind = e.dead || v._hidden ? null : e.shieldHp > 0 ? 'shield' : e.counterT > 0 ? 'counter' : e.guardT > 0 ? 'guard' : null;
     if (v._aura && v._auraKind !== kind) { v._aura.material.dispose(); v._aura.dispose(); v._aura = null; }
     if (!kind) { v._auraKind = null; return; }
     if (!v._aura) {
       const sc = e.def.stages[e.stage].scale;
-      const hex = kind === 'shield' ? '#bfe8ff' : kind === 'counter' ? '#ffd27a' : colsOf(e.def.element)[1];
-      const m = B.MeshBuilder.CreateSphere('aura', { diameter: 2.3 * sc, segments: 12 }, scene);
-      m.material = effects.glowMat('auraMat', hex, kind === 'shield' ? 0.2 : 0.14);
+      const hex = kind === 'counter' ? '#ffd27a' : (ELEMENT_UI[e.def.element] || colsOf(e.def.element))[1];
+      const m = B.MeshBuilder.CreateSphere('aura', { diameter: 2.4 * sc, segments: 20 }, scene);
+      m.material = effects.bubbleMat(hex); // 09.12.: Schutzblase – heller Rand, durchsichtige Mitte
       m.isPickable = false;
       // 08.12.: nicht im Leuchteffekt – sonst wird die Hülle zu einem grellen Ball, der die Kreatur verdeckt
       for (const l of scene.effectLayers || []) l.addExcludedMesh?.(m);
@@ -965,7 +999,8 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
     }
     const p = v.root.position;
     v._aura.position.set(p.x, p.y + 0.8 * e.def.stages[e.stage].scale, p.z);
-    v._aura.material.alpha = (kind === 'shield' ? 0.2 : 0.14) * (0.8 + Math.sin(performance.now() / 160) * 0.2);
+    v._aura.scaling.setAll(1 + Math.sin(performance.now() / 180) * 0.03);
+    v._aura.rotation.y += 0.01;
   }
 
   // Bildschirm-Position eines Punkts in der Welt (für Lebensbalken und Zahlen)
@@ -986,10 +1021,10 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
     // Alles entfernen (für „Neu starten“)
     setArena(a) { ctx.shadowGen = a.shadowGen; },
     reset(newPlayerId) {
-      creatures.forEach((v) => { if (v._aura) { v._aura.material.dispose(); v._aura.dispose(); } v.dispose(); }); creatures.clear();
+      creatures.forEach((v) => { if (v._aura) { v._aura.material.dispose(); v._aura.dispose(); } if (v._dashTrail) { v._dashTrail.dispose(); v._dashTrail = null; } v.dispose(); }); creatures.clear();
       towerRings.forEach((r) => { r.material.dispose(); r.dispose(); }); towerRings.clear();
       bolts.forEach((v) => { effects.retire(v.trail, 0.1); v.mesh.dispose(); }); bolts.clear();
-      projectiles.forEach((v) => { effects.retire(v.trail, 0.1); v.mesh.dispose(); }); projectiles.clear();
+      projectiles.forEach((v) => { effects.retire(v.trail, 0.1); effects.dropTrail(v.ribbon, 0.05); v.mesh.dispose(); }); projectiles.clear();
       zones.forEach((v) => { if (v.fire) { effects.retire(v.fire, 0.1); v.em.dispose(); } if (v.decal) { v.decal.material.dispose(); v.decal.dispose(); } }); zones.clear();
       aim.hide();
       clearPacks();
@@ -1001,7 +1036,7 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
       // Ansichten von Einheiten entfernen, die es nicht mehr gibt (gefallene Minions)
       if (creatures.size > state.entities.length) {
         const ids = new Set(state.entities.map((x) => x.id));
-        for (const [id, v] of creatures) if (!ids.has(id)) { if (v._aura) { v._aura.material.dispose(); v._aura.dispose(); } v.dispose(); creatures.delete(id); }
+        for (const [id, v] of creatures) if (!ids.has(id)) { if (v._aura) { v._aura.material.dispose(); v._aura.dispose(); } if (v._dashTrail) { v._dashTrail.dispose(); v._dashTrail = null; } v.dispose(); creatures.delete(id); }
       }
       for (const ev of events) onEvent(state, ev);
       for (const v of creatures.values()) v.update(dt, alpha);

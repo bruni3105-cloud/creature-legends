@@ -237,6 +237,72 @@ export function createEffects(scene) {
     return m;
   };
 
+  // ---------- 09.12.: Effekte nach Art der Attacke, im Look des Elements (Wunsch des Nutzers, Vorbild LoL) ----------
+  // Fläche: Element-Partikel steigen am Rand des Kreises auf (Flammenkranz, Wasserspritzer, Blätter, Eissplitter, Funken …)
+  fx.blastEdge = (x, z, r, opts = {}) => {
+    if (scene.particleSystems.length > (PHONE ? 45 : 110) * Math.max(0.5, fx.particleScale)) return;
+    const cols = opts.colors || ELEMENTS.F.fx;
+    const n = Math.max(10, Math.round(Math.min(140, 26 * r) * fx.particleScale));
+    const ps = new B.ParticleSystem('edge', n, scene);
+    ps.particleTexture = tex;
+    ps.emitter = new B.Vector3(x, 0.15, z);
+    const box = ps.createPointEmitter(new B.Vector3(-0.3, 1, -0.3), new B.Vector3(0.3, 1.6, 0.3));
+    ps.startPositionFunction = (wm, pos) => { const a = Math.random() * Math.PI * 2, rr = r * (0.88 + Math.random() * 0.16); pos.set(x + Math.cos(a) * rr, 0.15, z + Math.sin(a) * rr); };
+    ps.color1 = c4(cols[2], 1); ps.color2 = c4(cols[1], 1); ps.colorDead = c4(cols[0], 0);
+    ps.minSize = 0.3; ps.maxSize = 0.65; ps.minLifeTime = 0.45; ps.maxLifeTime = 0.85;
+    ps.minEmitPower = 1.6; ps.maxEmitPower = 3.2;
+    ps.gravity = new B.Vector3(0, 1.5, 0);
+    ps.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+    styleFor(ps, { ...opts, gravity: opts.gravity }, false);
+    ps.manualEmitCount = Math.round(n * 0.45); ps.emitRate = n * 0.55 / 0.4; ps.targetStopDuration = 0.4; ps.disposeOnStop = false;
+    ps.updateSpeed = 0.016; ps.start();
+    fx.systems.push({ ps, left: 1.5 });
+    void box;
+  };
+  // Fläche: heller Lichtblitz in der Mitte (kurze, breite Säule)
+  fx.pillar = (x, z, r, hex) => {
+    const m = B.MeshBuilder.CreateCylinder('pillar', { height: 3.2, diameterTop: r * 0.9, diameterBottom: r * 1.3, tessellation: 20, cap: B.Mesh.NO_CAP }, scene);
+    m.position.set(x, 1.6, z); m.material = glowMat('pillarMat', hex, 0.3); m.material.backFaceCulling = false;
+    for (const l of scene.effectLayers || []) l.addExcludedMesh?.(m); // nicht überstrahlen
+    fx.flash(m, { dur: 0.25, grow: 0.25 });
+  };
+  // Nahkampf: sichelförmiger Hieb in der Elementfarbe
+  fx.slash = (x, z, dir, hex, opts = {}) => {
+    const R = opts.r ?? 1.1, span = opts.span ?? 1.9, y = opts.y ?? 0.8, n = 14;
+    const path = [];
+    for (let i = 0; i <= n; i++) { const a = dir - span / 2 + (span * i) / n; path.push(new B.Vector3(x + Math.cos(a) * R, y + (i / n - 0.5) * (opts.tilt ?? 0.5), z + Math.sin(a) * R)); }
+    const m = B.MeshBuilder.CreateTube('slash', { path, radiusFunction: (i) => 0.02 + Math.sin((i / n) * Math.PI) * (opts.thick ?? 0.13), tessellation: 6, updatable: false }, scene);
+    m.material = glowMat('slashMat', hex, 0.95);
+    fx.flash(m, { dur: opts.dur ?? 0.2, grow: 0.15 });
+  };
+  // Bewegung / Geschoss: leuchtende Spur hinter einem Körper
+  fx.trail = (node, hex, opts = {}) => {
+    try {
+      const t = new B.TrailMesh('trail', node, scene, opts.width ?? 0.5, opts.length ?? 18, true);
+      const m = glowMat('trailMat', hex, opts.alpha ?? 0.55); m.backFaceCulling = false;
+      t.material = m; t.isPickable = false;
+      if (opts.noGlow) for (const l of scene.effectLayers || []) l.addExcludedMesh?.(t);
+      return t;
+    } catch (e) { return null; }
+  };
+  fx.dropTrail = (t, after = 0.3) => { // Spur bleibt kurz stehen und blendet aus
+    if (!t) return;
+    try { t.stop(); } catch (e) { /* ältere Version */ }
+    fx.temp.push({ mesh: t, t: 0, dur: after, flash: true, alpha: t.material.alpha });
+  };
+  // Schutz: Blase mit hellem Rand und durchsichtiger Mitte (man sieht die Kreatur darin)
+  fx.bubbleMat = (hex) => {
+    // Babylon-Fresnel: „left“ = Mitte (Blick frontal), „right“ = Rand; die Deckkraft wird zu alpha addiert
+    const m = new B.StandardMaterial('bubbleMat', scene);
+    const c = c3(hex);
+    m.diffuseColor = B.Color3.Black(); m.specularColor = B.Color3.Black(); m.disableLighting = true;
+    m.emissiveColor = B.Color3.White(); // wird mit den Fresnel-Farben multipliziert
+    m.emissiveFresnelParameters = new B.FresnelParameters({ leftColor: c.scale(0.7), rightColor: B.Color3.Lerp(c, B.Color3.White(), 0.6), bias: 0, power: 2 });
+    m.opacityFresnelParameters = new B.FresnelParameters({ leftColor: new B.Color3(0.05, 0.05, 0.05), rightColor: B.Color3.White(), bias: 0, power: 2.4 });
+    m.alpha = 0.001;
+    return m;
+  };
+
   // Glutkrater-Lavaregen: glühender Brocken fällt schräg vom Himmel auf (x, z)
   let rockMat = null;
   fx.meteor = (x, z, dur) => {
