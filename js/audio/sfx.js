@@ -1,3 +1,4 @@
+import { abilityCategory } from '../ui/ability-icons.js';
 // Soundeffekte – komplett per Code erzeugt (keine Audiodateien nötig).
 // Jedes Element klingt anders: Feuer faucht, Wasser platscht, Pflanze raschelt, Luft rauscht, Boden rumpelt,
 // Geist hallt, Elektro zischt, Drache klingt wie Kristall, Eis klirrt, Kampf schlägt dumpf zu.
@@ -118,22 +119,147 @@ function noise(dest, { t = 0, dur = 0.3, a = 0.01, vol = 0.5, type = 'bandpass',
   cleanup(s, f, g);
 }
 
-// ---------- Klänge je Element: Attacke (big = Spezialattacke/Ultimate) ----------
-const CAST = {
-  F(d, big) { noise(d, { dur: big ? 0.7 : 0.35, vol: 0.6, f0: 500, f1: 2400, q: 0.8 }); noise(d, { t: 0.05, dur: big ? 0.6 : 0.3, vol: 0.25, type: 'lowpass', f0: 300, f1: 120 }); },
-  W(d, big) { noise(d, { dur: 0.3, vol: 0.5, type: 'lowpass', f0: 1800, f1: 300 }); for (let i = 0; i < (big ? 5 : 3); i++) tone(d, { f0: 500 + i * 140, f1: 900 + i * 200, t: 0.04 + i * 0.05, dur: 0.08, vol: 0.18 }); },
-  P(d, big) { for (let i = 0; i < (big ? 6 : 3); i++) noise(d, { t: i * 0.05, dur: 0.09, vol: 0.35, type: 'highpass', f0: 2500 + i * 300, q: 0.7 }); tone(d, { f0: 260, f1: 180, dur: 0.18, vol: 0.12, type: 'triangle' }); },
-  L(d, big) { noise(d, { dur: big ? 0.8 : 0.4, a: 0.08, vol: 0.55, f0: 400, f1: big ? 3000 : 1800, q: 4 }); noise(d, { t: 0.1, dur: 0.35, a: 0.05, vol: 0.25, f0: 1800, f1: 700, q: 5 }); },
-  G(d, big) { tone(d, { f0: 110, f1: 40, dur: big ? 0.6 : 0.35, vol: 0.8 }); noise(d, { dur: big ? 0.6 : 0.3, vol: 0.5, type: 'lowpass', f0: 600, f1: 90 }); },
-  S(d, big) { tone(d, { f0: 330, f1: 220, dur: big ? 0.9 : 0.5, a: 0.08, vol: 0.22, type: 'sine', detune: 15 }); tone(d, { f0: 336, f1: 210, dur: big ? 0.9 : 0.5, a: 0.08, vol: 0.18, type: 'triangle', detune: -20 }); noise(d, { dur: 0.5, a: 0.1, vol: 0.15, f0: 800, f1: 400, q: 2 }); },
-  E(d, big) { tone(d, { type: 'square', f0: 1400, f1: 160, dur: big ? 0.35 : 0.18, vol: 0.18 }); for (let i = 0; i < (big ? 6 : 3); i++) noise(d, { t: i * 0.035, dur: 0.03, vol: 0.4, type: 'highpass', f0: 3000 }); },
-  D(d, big) { [880, 1320, 1760, big ? 2640 : 0].filter(Boolean).forEach((f, i) => tone(d, { f0: f, dur: 0.4 + i * 0.1, t: i * 0.03, vol: 0.14, type: 'triangle' })); noise(d, { dur: 0.25, vol: 0.15, type: 'highpass', f0: 5000 }); },
-  I(d, big) { for (let i = 0; i < (big ? 6 : 4); i++) tone(d, { f0: 2000 + Math.random() * 2500, dur: 0.12, t: i * 0.04, vol: 0.12 }); noise(d, { dur: 0.3, vol: 0.25, type: 'highpass', f0: 4000, f1: 6000 }); },
-  K(d, big) { tone(d, { f0: 160, f1: 50, dur: big ? 0.35 : 0.2, vol: 0.8 }); noise(d, { dur: 0.06, vol: 0.5, type: 'bandpass', f0: 1800, q: 1.5 }); },
-  N(d) { noise(d, { dur: 0.12, vol: 0.25, f0: 1200, q: 1 }); },
+// ---------- 09.12.: Klänge je Element UND Angriffsart (Wunsch des Nutzers: Feuer knistert, Wasser plätschert …) ----------
+// Klang-Texturen: einmal erzeugte Geräusch-Puffer (Knistern, Plätschern/Blubbern, Rascheln, Rumpeln, Surren, Klirren),
+// die mit Filter und Hüllkurve abgespielt werden. Alles im Gerät erzeugt, keine Tondateien.
+let TEX = null;
+function makeTextures() {
+  const sr = ctx.sampleRate, len = Math.round(sr * 2);
+  const buf = () => ctx.createBuffer(1, len, sr);
+  const R = Math.random;
+  // Knistern: einzelne, kurze Knackser in unregelmäßigen Abständen (Feuer, Felsbrocken)
+  const crackle = buf(); { const d = crackle.getChannelData(0); let i = 0; while (i < len) { i += Math.round(sr * (0.004 + R() * R() * 0.05)); const amp = 0.3 + R() * 0.7, L = Math.round(sr * (0.001 + R() * 0.006)); for (let k = 0; k < L && i + k < len; k++) d[i + k] += (R() * 2 - 1) * amp * Math.exp(-k / (L * 0.35)); } }
+  // Blubbern: kleine Blasen mit steigendem Ton (Wasser)
+  const bubble = buf(); { const d = bubble.getChannelData(0); let t = 0; while (t < 1.95) { t += 0.02 + R() * 0.07; const f0 = 300 + R() * 900, L = 0.03 + R() * 0.06, a = 0.25 + R() * 0.5; let ph = 0; const i0 = Math.round(t * sr); for (let k = 0; k < L * sr && i0 + k < len; k++) { const x = k / sr, f = f0 * (1 + x / L * 1.4); ph += (2 * Math.PI * f) / sr; d[i0 + k] += Math.sin(ph) * a * Math.exp(-x / (L * 0.4)) * Math.min(1, x * 400); } } }
+  // Rascheln: viele weiche Rausch-Körner (Blätter, Ranken)
+  const rustle = buf(); { const d = rustle.getChannelData(0); let i = 0; while (i < len) { i += Math.round(sr * (0.006 + R() * 0.03)); const L = Math.round(sr * (0.01 + R() * 0.03)), amp = 0.2 + R() * 0.6; for (let k = 0; k < L && i + k < len; k++) d[i + k] += (R() * 2 - 1) * amp * Math.sin(Math.PI * k / L); } }
+  // Rumpeln: braunes Rauschen (Erde, Beben)
+  const rumble = buf(); { const d = rumble.getChannelData(0); let v = 0; for (let k = 0; k < len; k++) { v = (v + 0.02 * (R() * 2 - 1)) * 0.998; d[k] = v * 6; } }
+  // Surren: Strom mit Aussetzern und Funken (Elektro)
+  const buzz = buf(); { const d = buzz.getChannelData(0); let ph = 0, f = 110, on = 1; for (let k = 0; k < len; k++) { if (k % 400 === 0) { f = 90 + R() * 80; on = R() < 0.85 ? 1 : 0.2; } ph += f / sr; d[k] = ((ph % 1) * 2 - 1) * 0.5 * on + (R() < 0.002 ? (R() * 2 - 1) : 0) * 1.2; } }
+  // Klirren: hohe, kurze Glöckchen (Eis, Kristall)
+  const tinkle = buf(); { const d = tinkle.getChannelData(0); let t = 0; while (t < 1.95) { t += 0.015 + R() * 0.06; const f = 2200 + R() * 4200, L = 0.04 + R() * 0.12, a = 0.15 + R() * 0.35; const i0 = Math.round(t * sr); for (let k = 0; k < L * sr && i0 + k < len; k++) { const x = k / sr; d[i0 + k] += Math.sin(2 * Math.PI * f * x) * a * Math.exp(-x / (L * 0.3)); } } }
+  TEX = { crackle, bubble, rustle, rumble, buzz, tinkle };
+}
+// Textur abspielen (Ausschnitt ab zufälliger Stelle, gefiltert, mit Hüllkurve)
+function tex(dest, name, { t = 0, dur = 0.4, a = 0.01, vol = 0.5, type = 'highpass', f0 = 200, f1 = f0, q = 0.7, rate = 1 }) {
+  if (!TEX) makeTextures();
+  const n = ctx.currentTime + t + shift;
+  const sNode = ctx.createBufferSource(); sNode.buffer = TEX[name]; sNode.loop = true; sNode.playbackRate.value = rate;
+  const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, n); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), n + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), n + a); g.gain.exponentialRampToValueAtTime(0.0001, n + dur);
+  sNode.connect(f); f.connect(g); g.connect(dest); sNode.start(n, Math.random() * 1.5); sNode.stop(n + dur + 0.05);
+  cleanup(sNode, f, g);
+}
+// Bausteine für die Angriffsart
+const swing = (d, v = 0.35, t = 0) => noise(d, { t, dur: 0.16, a: 0.03, vol: v, f0: 600, f1: 2600, q: 1.4 });           // Ausholen/Hieb durch die Luft
+const whoosh = (d, v = 0.35, dur = 0.35, t = 0) => noise(d, { t, dur, a: dur * 0.3, vol: v, f0: 350, f1: 1800, q: 1.1 }); // Geschoss fliegt los
+const thud = (d, v = 0.5, t = 0, f = 140) => tone(d, { t, f0: f, f1: 45, dur: 0.22, vol: v });                           // Aufprall
+const boom = (d, v = 0.6, t = 0) => { tone(d, { t, f0: 95, f1: 32, dur: 0.6, vol: v }); noise(d, { t, dur: 0.55, vol: v * 0.7, type: 'lowpass', f0: 1400, f1: 90 }); };
+const shimmer = (d, v = 0.12, base = 700) => [1, 1.5, 2].forEach((m, i) => tone(d, { f0: base * m, f1: base * m * 1.05, t: i * 0.04, dur: 0.45, a: 0.03, vol: v, type: 'triangle' }));
+const chime = (d, v = 0.12) => [660, 880, 1100].forEach((f, i) => tone(d, { f0: f, t: i * 0.06, dur: 0.3, vol: v }));
+
+// Element-Klang: k = Art der Attacke (melee, orb, area, dash, shield, heal, buff, control), big = Ultimate
+const EL = {
+  F: { // Feuer: Fauchen + Knistern
+    cast(d, k, big) {
+      if (k === 'area') { boom(d, 0.55); noise(d, { dur: big ? 1 : 0.7, a: 0.05, vol: 0.4, f0: 300, f1: 900, q: 0.8 }); tex(d, 'crackle', { t: 0.05, dur: big ? 1.3 : 0.9, vol: 0.9, f0: 1800 }); return; }
+      if (k === 'melee') { swing(d, 0.3); tex(d, 'crackle', { dur: 0.35, vol: 0.7, f0: 2000 }); return; }
+      whoosh(d, 0.35, big ? 0.6 : 0.35); noise(d, { dur: big ? 0.7 : 0.4, a: 0.03, vol: 0.3, f0: 500, f1: 1600, q: 0.8 }); tex(d, 'crackle', { dur: big ? 0.9 : 0.55, vol: 0.8, f0: 1800 });
+    },
+    hit(d, s) { tex(d, 'crackle', { dur: s ? 0.45 : 0.25, vol: s ? 1.3 : 0.9, f0: 1500 }); noise(d, { dur: 0.2, vol: 0.3, type: 'lowpass', f0: 1200, f1: 300 }); },
+  },
+  W: { // Wasser: Platschen + Blubbern
+    cast(d, k, big) {
+      if (k === 'area') { noise(d, { dur: 0.45, a: 0.004, vol: 0.7, type: 'lowpass', f0: 4000, f1: 350 }); thud(d, 0.35, 0, 110); tex(d, 'bubble', { t: 0.08, dur: big ? 1.1 : 0.7, vol: 0.8, type: 'bandpass', f0: 900, q: 0.5 }); return; }
+      if (k === 'melee') { swing(d, 0.25); noise(d, { dur: 0.18, a: 0.004, vol: 0.45, type: 'lowpass', f0: 3000, f1: 500 }); return; }
+      noise(d, { dur: big ? 0.6 : 0.35, a: 0.06, vol: 0.45, type: 'lowpass', f0: 600, f1: 2400 }); tex(d, 'bubble', { dur: big ? 0.8 : 0.45, vol: 0.7, type: 'bandpass', f0: 1000, q: 0.5 });
+    },
+    hit(d, s) { noise(d, { dur: s ? 0.3 : 0.18, a: 0.003, vol: 0.6, type: 'lowpass', f0: 3500, f1: 400 }); tex(d, 'bubble', { dur: 0.3, vol: 0.5, type: 'bandpass', f0: 800, q: 0.6 }); },
+  },
+  P: { // Pflanze: Rascheln, Holzknarren, Rankenpeitsche
+    cast(d, k, big) {
+      if (k === 'area') { thud(d, 0.45, 0, 120); tone(d, { f0: 95, f1: 70, dur: 0.6, vol: 0.18, type: 'sawtooth', detune: 8 }); tex(d, 'rustle', { dur: big ? 1.1 : 0.8, a: 0.05, vol: 0.8, type: 'bandpass', f0: 2500, q: 0.6 }); return; }
+      if (k === 'melee') { swing(d, 0.25); thud(d, 0.45, 0.06, 130); tex(d, 'rustle', { dur: 0.25, vol: 0.5, type: 'bandpass', f0: 2800, q: 0.7 }); return; }
+      noise(d, { dur: 0.06, a: 0.002, vol: 0.5, type: 'highpass', f0: 3000 }); tone(d, { f0: 1400, f1: 250, dur: 0.12, vol: 0.12, type: 'triangle' }); // Peitschenknall
+      tex(d, 'rustle', { t: 0.03, dur: big ? 0.8 : 0.45, vol: 0.7, type: 'bandpass', f0: 2600, q: 0.6 });
+    },
+    hit(d, s) { thud(d, s ? 0.5 : 0.35, 0, 160); tex(d, 'rustle', { dur: 0.22, vol: 0.6, type: 'bandpass', f0: 3000, q: 0.7 }); },
+  },
+  L: { // Luft: Windböe und Pfeifen
+    cast(d, k, big) {
+      const dur = k === 'area' || big ? 0.9 : k === 'melee' ? 0.25 : 0.5;
+      noise(d, { dur, a: dur * 0.35, vol: 0.55, f0: 300, f1: 1700, q: 2.5 }); noise(d, { t: dur * 0.3, dur: dur * 0.8, a: 0.1, vol: 0.25, f0: 1600, f1: 600, q: 4 });
+      tone(d, { f0: 1100, f1: 1700, dur: dur * 0.8, a: dur * 0.3, vol: 0.05, type: 'sine' });
+    },
+    hit(d, s) { noise(d, { dur: s ? 0.3 : 0.18, a: 0.02, vol: 0.5, f0: 1800, f1: 500, q: 2 }); },
+  },
+  G: { // Boden: Rumpeln und Steinknirschen
+    cast(d, k, big) {
+      if (k === 'area' || big) { boom(d, 0.7); tex(d, 'rumble', { dur: 0.9, a: 0.03, vol: 0.9, type: 'lowpass', f0: 260, f1: 120 }); tex(d, 'crackle', { t: 0.05, dur: 0.6, vol: 0.6, type: 'lowpass', f0: 900 }); return; }
+      if (k === 'melee') { swing(d, 0.25); thud(d, 0.6, 0.05, 110); tex(d, 'crackle', { dur: 0.25, vol: 0.5, type: 'lowpass', f0: 900 }); return; }
+      tex(d, 'rumble', { dur: 0.45, a: 0.02, vol: 0.8, type: 'lowpass', f0: 300 }); tex(d, 'crackle', { dur: 0.4, vol: 0.6, type: 'lowpass', f0: 1000 }); whoosh(d, 0.2, 0.3);
+    },
+    hit(d, s) { thud(d, s ? 0.75 : 0.5, 0, 100); tex(d, 'crackle', { dur: 0.25, vol: 0.6, type: 'lowpass', f0: 800 }); },
+  },
+  S: { // Geist: unheimliches Schweben und Flüstern
+    cast(d, k, big) {
+      const dur = big || k === 'area' ? 1.1 : 0.6;
+      tone(d, { f0: 420, f1: 260, dur, a: 0.1, vol: 0.16, type: 'sine', detune: 25 }); tone(d, { f0: 430, f1: 250, dur, a: 0.12, vol: 0.13, type: 'triangle', detune: -30 });
+      noise(d, { dur, a: dur * 0.4, vol: 0.3, f0: 1400, f1: 600, q: 9 }); noise(d, { t: 0.1, dur: dur * 0.8, a: 0.2, vol: 0.2, f0: 700, f1: 1600, q: 9 });
+    },
+    hit(d, s) { tone(d, { f0: 520, f1: 200, dur: s ? 0.4 : 0.25, vol: 0.18, type: 'sine', detune: 20 }); noise(d, { dur: 0.25, vol: 0.25, f0: 1200, f1: 500, q: 8 }); },
+  },
+  E: { // Elektro: Zischen, Surren, Funken
+    cast(d, k, big) {
+      const dur = big || k === 'area' ? 0.7 : k === 'melee' ? 0.2 : 0.4;
+      tex(d, 'buzz', { dur, a: 0.005, vol: 0.75, type: 'bandpass', f0: 1200, q: 0.8 }); tex(d, 'crackle', { dur, vol: 1.3, f0: 3000, rate: 1.6 });
+      tone(d, { type: 'square', f0: 1600, f1: 180, dur: dur * 0.6, vol: 0.09 });
+      if (k === 'area' || big) noise(d, { dur: 0.08, a: 0.001, vol: 0.6, type: 'highpass', f0: 2500 }); // Blitzschlag
+    },
+    hit(d, s) { tex(d, 'crackle', { dur: s ? 0.3 : 0.18, vol: 1.4, f0: 2800, rate: 1.8 }); tex(d, 'buzz', { dur: 0.15, vol: 0.6, type: 'bandpass', f0: 1500 }); },
+  },
+  D: { // Drache: Grollen mit Kristallklang
+    cast(d, k, big) {
+      const dur = big || k === 'area' ? 0.9 : 0.5;
+      tone(d, { type: 'sawtooth', f0: 110, f1: 70, dur, a: 0.05, vol: 0.16, detune: 10 }); noise(d, { dur, a: 0.05, vol: 0.35, f0: 350, f1: 700, q: 1.2 });
+      [880, 1320, 1760].forEach((f, i) => tone(d, { f0: f, t: 0.08 + i * 0.04, dur: 0.5, vol: 0.07, type: 'triangle' }));
+      if (k === 'area') boom(d, 0.45);
+    },
+    hit(d, s) { thud(d, s ? 0.55 : 0.4, 0, 130); tone(d, { f0: 1500, dur: 0.25, vol: 0.08, type: 'triangle' }); },
+  },
+  I: { // Eis: Knacken, Klirren, kalter Hauch
+    cast(d, k, big) {
+      noise(d, { dur: 0.05, a: 0.001, vol: 0.55, type: 'highpass', f0: 3500 }); // Knacken
+      tex(d, 'tinkle', { dur: big || k === 'area' ? 1 : 0.5, vol: 0.8, f0: 1800 });
+      noise(d, { dur: big || k === 'area' ? 0.9 : 0.45, a: 0.08, vol: 0.25, type: 'highpass', f0: 4000, f1: 2500 });
+      if (k === 'area') boom(d, 0.35);
+    },
+    hit(d, s) { noise(d, { dur: 0.04, a: 0.001, vol: 0.6, type: 'highpass', f0: 3000 }); tex(d, 'tinkle', { dur: s ? 0.4 : 0.25, vol: 0.7, f0: 2000 }); },
+  },
+  K: { // Kampf: Ausholen und harter Schlag
+    cast(d, k, big) {
+      swing(d, 0.35); thud(d, big ? 0.8 : 0.55, 0.07, 160); noise(d, { t: 0.07, dur: 0.06, vol: 0.45, f0: 1800, q: 1.5 });
+      if (k === 'area' || big) boom(d, 0.5, 0.05);
+    },
+    hit(d, s) { thud(d, s ? 0.8 : 0.55, 0, 170); noise(d, { dur: 0.05, vol: 0.5, f0: 1800, q: 1.5 }); },
+  },
+  N: { cast(d) { noise(d, { dur: 0.12, vol: 0.25, f0: 1200, q: 1 }); }, hit(d) { noise(d, { dur: 0.09, vol: 0.5, f0: 800, f1: 400, q: 1.2 }); thud(d, 0.4, 0, 220); } },
 };
-// Treffer (kürzer, je Element etwas anders gefärbt)
-const HIT_F = { F: 900, W: 600, P: 1400, L: 1800, G: 300, S: 700, E: 2600, D: 2000, I: 3000, K: 500, N: 800 };
+// Schutz, Heilung, Stärkung: zusätzlich ein heller Schimmer (die Elementfarbe kommt vom Element-Klang darunter, leiser)
+function castSound(d, el, k, big) {
+  const E = EL[el] || EL.N;
+  if (k === 'shield') { shimmer(d, 0.1, 600); E.cast(d, 'orb', false); return; }
+  if (k === 'heal') { chime(d, 0.11); E.cast(d, 'orb', false); return; }
+  if (k === 'buff') { tone(d, { f0: 400, f1: 900, dur: 0.35, vol: 0.12, type: 'triangle' }); E.cast(d, 'melee', false); return; }
+  if (k === 'dash') { whoosh(d, 0.45, 0.3); E.cast(d, 'melee', false); return; }
+  E.cast(d, k, big);
+}
+// alte Liste (für die Klangprobe im Einstellungsmenü)
+const CAST = Object.fromEntries(Object.keys(EL).map((el) => [el, (d, big) => castSound(d, el, big ? 'area' : 'orb', big)]));
+// Angriffsart aus der Fähigkeit ablesen (gleiche Einteilung wie die Knopf-Symbole)
+const KIND = { claw: 'melee', fist: 'melee', orb: 'orb', rain: 'area', chain: 'orb', area: 'area', zone: 'area', cone: 'area', line: 'orb', dash: 'dash', shield: 'shield', heal: 'heal', buff: 'buff', grab: 'melee', mark: 'orb', wall: 'area' };
 
 // ---------- Allgemeine Klänge ----------
 const SOUNDS = {
@@ -186,16 +312,15 @@ export function play(name, { vol = 1, pan = 0 } = {}) {
 }
 export function playCast(el, big, opts = {}) {
   if (!settings.level || !ensure() || ctx.state !== 'running') return;
-  if (busy() || !allowed('c' + el + big, 0.05)) return;
-  (CAST[el] || CAST.N)(out((opts.vol ?? 1) * (big ? 0.9 : 0.6), opts.pan || 0), big);
+  const k = opts.kind || (big ? 'area' : 'orb');
+  if (busy() || !allowed('c' + el + k + big, 0.05)) return;
+  castSound(out((opts.vol ?? 1) * (big ? 0.9 : 0.6), opts.pan || 0), el, k, big);
 }
 export function playHit(el, strong, opts = {}) {
   if (!settings.level || !ensure() || ctx.state !== 'running') return;
   if (busy() || !allowed('h' + el, 0.07, 6)) return;
-  const d = out((opts.vol ?? 1) * (strong ? 0.7 : 0.4), opts.pan || 0);
-  const f = HIT_F[el] || 800;
-  noise(d, { dur: strong ? 0.16 : 0.09, vol: 0.6, f0: f, f1: f * 0.5, q: 1.2 });
-  tone(d, { f0: strong ? 180 : 240, f1: 70, dur: strong ? 0.18 : 0.1, vol: 0.5 });
+  const d = out((opts.vol ?? 1) * (strong ? 0.7 : 0.45), opts.pan || 0);
+  (EL[el] || EL.N).hit(d, strong);
 }
 
 // Spielereignisse in Töne übersetzen (aus main.js je Bild aufgerufen)
@@ -215,10 +340,12 @@ export function onGameEvents(state, events, me, listener) {
       case 'cast': {
         if (!e || e.kind !== 'creature' || ev.kind === 'block') break;
         const w = where(e.x, e.z); if (!w) break;
-        if (ev.kind === 'dash') { play('dodge', w); break; }
+        if (ev.kind === 'dash') { playCast(e.def.element, false, { vol: w.vol * (e === me ? 1 : 0.7), pan: w.pan, kind: 'dash' }); break; }
         const big = ev.slot === 'R' || (ev.slot !== 'A' && ev.kind === 'pattern');
         if (ev.slot === 'A' && e !== me && Math.random() < 0.5) break; // fremde Grundangriffe nur teilweise
-        playCast(e.def.element, big && ev.slot === 'R', { vol: w.vol * (e === me ? 1 : 0.7), pan: w.pan });
+        const ab = (e.kit || e.def.kit)?.[ev.slot];
+        const kind = ab ? KIND[abilityCategory(ab)] || 'orb' : (big ? 'area' : 'orb');
+        playCast(e.def.element, big && ev.slot === 'R', { vol: w.vol * (e === me ? 1 : 0.7), pan: w.pan, kind });
         break;
       }
       case 'hit': {
@@ -264,4 +391,4 @@ export function onGameEvents(state, events, me, listener) {
 }
 
 // Für die Klangprobe: alle Klänge nacheinander in einen Kontext planen
-export const __test = { setShift: (v) => { shift = v; }, CAST, SOUNDS, out: (v, p) => out(v, p), ensure, hit: (el, strong) => { const d = out(strong ? 0.7 : 0.4, 0); const f = HIT_F[el] || 800; noise(d, { dur: strong ? 0.16 : 0.09, vol: 0.6, f0: f, f1: f * 0.5, q: 1.2 }); tone(d, { f0: strong ? 180 : 240, f1: 70, dur: strong ? 0.18 : 0.1, vol: 0.5 }); } };
+export const __test = { setShift: (v) => { shift = v; }, CAST, SOUNDS, out: (v, p) => out(v, p), ensure, hit: (el, strong) => { const d = out(strong ? 0.7 : 0.45, 0); (EL[el] || EL.N).hit(d, strong); }, castSound: (el, k, big) => castSound(out(big ? 0.9 : 0.6, 0), el, k, big) };
