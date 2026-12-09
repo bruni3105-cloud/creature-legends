@@ -8,6 +8,7 @@ import { rankLabel, questsOpen, masteryProgress } from '../data/meta.js';
 import { createMetaUi } from './meta-ui.js';
 import { checkAchievements, achFresh } from '../data/achievements.js';
 import { cloud } from '../data/cloud.js';
+import { online, onlineReady, signIn, signUp, signOut, sync } from '../data/online.js';
 
 export const MODES = {
   rift: { icon: '🌿', name: 'Klassisch', text: '3 Lanes, Dschungel, 2 Bosse · 3v3 oder 5v5', map: 'rift', lanes: true },
@@ -176,6 +177,7 @@ export function createMenu(root, { onMode, onBook, onSettings, onHowto, onLab })
   let achMsg = '';
   el.querySelector('#m-log').addEventListener('click', () => { achMsg = ''; el.querySelector('#m-log').hidden = true; });
   function refresh() {
+    { const p = el.querySelector('#m-savepanel'); if (p && !p.hidden && p.querySelector('.ol-box') && !p.contains(document.activeElement)) savePanel(p.querySelector('.sv-msg')?.textContent || '', p.querySelector('.ol-msg')?.textContent || ''); } // Online-Konto: Anzeige aktuell halten
     const newAch = checkAchievements(); // Erfolge, die am Spielstand hängen (Kreaturen, Meisterschaft, Liga), auch rückwirkend
     if (newAch.length) achMsg = `🏅 Erfolg geschafft: ${newAch.map((a) => `${a.icon} ${a.name}`).join(', ')} (+${newAch.reduce((t, a) => t + a.reward, 0)} 💎)`;
     const rk = el.querySelector('[data-mode="ranked"] small');
@@ -199,18 +201,37 @@ export function createMenu(root, { onMode, onBook, onSettings, onHowto, onLab })
 
   // Speicherstand: Code anzeigen/kopieren, Code eingeben, neu anfangen
   const sp = el.querySelector('#m-savepanel');
-  function savePanel(msg = '') {
+  // Online-Konto im Speicherstand-Fenster (09.12.)
+  function onlinePart(olMsg = '') {
+    if (!onlineReady()) return '';
+    const t = online.lastSync ? new Date(online.lastSync).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
+    if (online.email && online.status !== 'out') return `<div class="ol-box on"><b>🔄 Online-Konto</b><p>Angemeldet als <b>${online.email}</b> · ${online.status === 'busy' ? 'gleiche ab …' : online.status === 'error' ? '⚠ gerade nicht erreichbar' : `✓ gesichert${t ? ` (${t})` : ''}`}</p>
+      <p class="mut">Melde dich auf deinem anderen Handy mit derselben E-Mail an – dann haben beide denselben Spielstand. Der weiter fortgeschrittene Stand gewinnt.</p>
+      <div class="row2"><button id="ol-sync">Jetzt abgleichen</button><button id="ol-out">Abmelden</button></div><p class="ol-msg">${olMsg || online.msg || ''}</p></div>`;
+    return `<div class="ol-box"><b>🔄 Online-Konto</b><p class="mut">Mit einem Konto hast du auf allen Handys denselben Spielstand – automatisch nach jeder Runde.</p>
+      <div class="ol-form"><input id="ol-mail" type="email" autocomplete="username" placeholder="E-Mail"><input id="ol-pw" type="password" autocomplete="current-password" placeholder="Passwort (mind. 6 Zeichen)"></div>
+      <div class="row2"><button id="ol-in" class="primary">Anmelden</button><button id="ol-up">Konto erstellen</button></div><p class="ol-msg">${olMsg || online.msg || ''}</p></div>`;
+  }
+  function savePanel(msg = '', olMsg = '') {
     const code = exportCode();
     sp.innerHTML = `
       <div class="bh"><b>💾 Speicherstand</b><button class="sh-x" aria-label="Schließen">✕</button></div>
       <p class="mut">Dein Fortschritt wird automatisch auf diesem Gerät gespeichert. Safari kann ihn löschen, wenn du das Spiel lange nicht öffnest – kopiere deshalb ab und zu den Code (z. B. in deine Notizen). Mit dem Code kannst du den Fortschritt auch auf ein anderes Gerät mitnehmen.</p>
-      <p class="sv-cloud">${cloud.status === 'on' ? '☁️ <b>Online gesichert</b> – dein Fortschritt liegt zusätzlich in deinem Claude-Konto und kommt beim nächsten Öffnen automatisch zurück.' : cloud.status === 'loading' ? '☁️ Verbinde mit dem Online-Speicher …' : '📱 <b>Nur auf diesem Gerät</b> – der Online-Speicher ist gerade nicht erreichbar. Kopiere zur Sicherheit den Code.'}</p>
+      ${onlineReady() && cloud.status !== 'on' ? '' : `<p class="sv-cloud">${cloud.status === 'on' ? '☁️ <b>Online gesichert</b> – dein Fortschritt liegt zusätzlich in deinem Claude-Konto und kommt beim nächsten Öffnen automatisch zurück.' : cloud.status === 'loading' ? '☁️ Verbinde mit dem Online-Speicher …' : '📱 <b>Nur auf diesem Gerät</b> – der Online-Speicher ist gerade nicht erreichbar. Kopiere zur Sicherheit den Code.'}</p>`}
+      ${onlinePart(olMsg)}
       <p class="sv-stats">💎 ${save.crystals} · ${save.unlocked.length}/${KADER_IDS.length} Kreaturen · ${save.matches} Matches · ${save.wins} Siege · ${rankLabel()}</p>
       <div class="sv-code"><input id="sv-out" readonly value="${code}"><button id="sv-copy">Kopieren</button></div>
       <div class="sv-code"><input id="sv-in" placeholder="Code hier einfügen (CL2-…)"><button id="sv-load">Laden</button></div>
       <p class="sv-msg">${msg}</p>
       <button class="wide" id="sv-reset">Neu anfangen (alles löschen)</button>`;
     sp.querySelector('.sh-x').addEventListener('click', () => { sp.hidden = true; });
+    // Online-Konto
+    const say = (t) => { const m = sp.querySelector('.ol-msg'); if (m) m.textContent = t; };
+    const creds = () => [sp.querySelector('#ol-mail')?.value.trim(), sp.querySelector('#ol-pw')?.value];
+    sp.querySelector('#ol-in')?.addEventListener('click', async () => { const [m, p] = creds(); if (!m || !p) return say('Bitte E-Mail und Passwort eingeben.'); say('Melde an …'); const r = await signIn(m, p); refresh(); savePanel('', r.msg); });
+    sp.querySelector('#ol-up')?.addEventListener('click', async () => { const [m, p] = creds(); if (!m || !p) return say('Bitte E-Mail und ein Passwort (mind. 6 Zeichen) eingeben.'); say('Lege Konto an …'); const r = await signUp(m, p); refresh(); savePanel('', r.msg); });
+    sp.querySelector('#ol-out')?.addEventListener('click', () => { signOut(); savePanel('', 'Abgemeldet. Dein Spielstand bleibt auf diesem Gerät.'); });
+    sp.querySelector('#ol-sync')?.addEventListener('click', async () => { say('Gleiche ab …'); const r = await sync(); refresh(); savePanel('', r === 'down' ? 'Neuerer Stand aus dem Online-Konto geladen ✓' : r === 'up' ? 'Online gesichert ✓' : online.msg || ''); });
     sp.querySelector('#sv-copy').addEventListener('click', async () => {
       const inp = sp.querySelector('#sv-out');
       let ok = false;

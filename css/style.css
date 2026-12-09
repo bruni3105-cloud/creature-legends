@@ -804,3 +804,14 @@ button.danger { border-color: #ff6b6b !important; color: #ffb0b0; }
 .sel-sec small { font-size: 9.5px; font-weight: 700; color: var(--mut); }
 .sel-empty { grid-column: 1 / -1; color: var(--mut); font-size: 12px; text-align: center; padding: 20px 0; }
 .sel-filter { position: sticky; top: -1px; z-index: 3; background: rgba(18, 22, 40, 0.97); margin: 0 -4px; padding: 3px 4px 4px; border-radius: 10px; }
+
+/* 09.12.: Online-Konto im Speicherstand-Fenster */
+.ol-box { margin: 6px 0; padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(95,180,255,0.35); background: rgba(95,180,255,0.08); }
+.ol-box.on { border-color: rgba(124,240,176,0.45); background: rgba(124,240,176,0.08); }
+.ol-box > b { font-size: 13px; }
+.ol-box p { margin: 4px 0; font-size: 12px; }
+.ol-form { display: flex; gap: 6px; margin: 6px 0; }
+.ol-form input { flex: 1; min-width: 0; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line); background: rgba(0,0,0,0.3); color: #fff; font-size: 16px; }
+.ol-box .row2 { display: flex; gap: 6px; }
+.ol-box .row2 button { flex: 1; padding: 7px; border-radius: 10px; font-weight: 800; }
+.ol-msg { min-height: 14px; color: #ffe08a; font-weight: 700; }

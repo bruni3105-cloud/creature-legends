@@ -35,6 +35,7 @@ import { createLabScreen } from './ui/lab.js';
 import { createShopUi } from './ui/shop-ui.js';
 import { matchReward, finishMatch, save, nextUnlock, priceOf, adoptSave } from './data/progress.js';
 import { initCloud } from './data/cloud.js';
+import { initOnline } from './data/online.js';
 import { finishMeta, rankedAI, rankResult, checkSeason, refreshQuests, equippedVariant, masteryProgress } from './data/meta.js';
 import { ITEMS } from './data/items.js';
 import { createTutorial } from './ui/tutorial.js';
@@ -360,6 +361,7 @@ const menu = createMenu(hudRoot, {
 });
 // Online-Speicherstand laden (der weiter fortgeschrittene Stand gewinnt) und danach jede Änderung mitsichern
 initCloud(() => save, (o) => { const ok = adoptSave(o); if (ok) crumb('Spielstand online geladen'); return ok; }, () => { try { if (menu.open) menu.refresh(); } catch (e) { /* egal */ } });
+initOnline(() => save, (o) => { const ok = adoptSave(o); if (ok) crumb('Spielstand aus dem Online-Konto geladen'); return ok; }, () => { try { if (menu.open) menu.refresh(); } catch (e) { /* egal */ } });
 // Ranglisten-Match vorzeitig verlassen = Niederlage (wie in LoL), sonst könnte man jede Niederlage abbrechen
 function leaveRanked() {
   if (state?.ranked && !matchDone && state.time > 30 && !state.over) {

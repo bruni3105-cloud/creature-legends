@@ -7,6 +7,7 @@ import { W1_IDS, RARITY_PRICE } from './wave1.js';
 import { W2_IDS } from './wave2.js';
 import { W3_IDS } from './wave3.js';
 import { push as cloudPush } from './cloud.js';
+import { onlinePush } from './online.js';
 
 const KEY = 'cl-save-v1';
 export const START_IDS = [1, 24, 31]; // Flammfuchs, Wurzelgolem, Sturmfalke
@@ -48,6 +49,7 @@ function load() {
 }
 export function persist() {
   cloudPush(save); // zusätzlich online (falls verfügbar)
+  onlinePush(save); // eigenes Online-Konto (beide Handys gleich halten)
   try { localStorage.setItem(KEY, JSON.stringify(save)); return true; } catch (e) { return false; }
 }
 // Online-Stand übernehmen (beim Start, wenn er weiter ist als der auf dem Gerät)
