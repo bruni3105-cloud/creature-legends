@@ -5,7 +5,7 @@ import { laneTick } from './lane.js';
 import { updateVision, canSee } from './vision.js';
 import { STATUS } from '../data/elements.js';
 import { emit, entityById, roleOf, kitOf } from './state.js';
-import { cast, dashHits, dashEnded, TALENTS, onProjectileHit, onProjectileEnd, shieldEnded, w1Tick, inNoDash, linksTick, guardEnded, projDamageMul, zoneTick, zoneEnded, solidPush } from './abilities.js';
+import { cast, dashHits, dashEnded, TALENTS, onProjectileHit, onProjectileEnd, shieldEnded, w1Tick, inNoDash, linksTick, guardEnded, projDamageMul, zoneTick, zoneEnded, solidPush, w3Tick, w3SpeedMul, w3ZoneEnded } from './abilities.js';
 import { hit, applyDamage, respawn, setStatus } from './combat.js';
 import { addXp } from './progression.js';
 import { goldTick, buy, sell, canShop, autoBuy } from './shop.js';
@@ -17,7 +17,7 @@ import { archipelSpeed } from './archipel.js';
 import { fjordTick, fjordSpeed } from './fjord.js';
 import { royaleTick } from './royale.js';
 
-const talentOf = (e) => TALENTS[e.def.talent.id];
+const talentOf = (e) => TALENTS[e.def.talent?.id];
 export const RECALL_TIME = 4; // Sekunden stillhalten für den Rückruf
 
 export function step(state, dt) {
@@ -34,6 +34,7 @@ export function step(state, dt) {
   if (state.altar || state.monsoon) templeTick(state, dt); // Dschungeltempel
   if (state.aval || state.royale) fjordTick(state, dt); // Frostfjord: Glatteis und Lawinen (Insel: Glatteis im Schnee-Gebiet)
   if (state.royale) royaleTick(state, dt); // Battle Royale: Sturmring, Truhen, Monster
+  w3Tick(state, dt); // Welle 3: Starkstromband, Kopien, Zeitanker, Geysir
   // KI kauft in der Basis (oder wenn besiegt) automatisch nach Empfehlung ein
   if (state.lane && state.tick % 15 === 0) for (const e of state.entities) if (e.kind === 'creature' && e.controller === 'ai' && canShop(state, e)) autoBuy(state, e);
   for (const e of state.entities) updateEntity(state, e, dt);
@@ -121,6 +122,7 @@ function speedOf(state, e) {
   if (e.onIce) f *= fjordSpeed(state, e); // Frostfjord: Glatteis
   if (state.shrines || state.monument) f *= archipelSpeed(state, e); // Sturmarchipel: Sturmtempo, Sturmmacht
   f *= talentOf(e)?.speedMul?.(state, e) || 1;
+  f *= w3SpeedMul(state, e); // Welle 3: Kälte, Panzerjagd, Glutanlauf
   return e.stats.speed * f;
 }
 
@@ -159,7 +161,7 @@ function updateEntity(state, e, dt) {
     }
   }
   e.counterT = Math.max(0, e.counterT - dt);
-  if (e.guardT > 0) { e.guardT -= dt; if (e.guardT <= 0) { e.guardT = 0; e.guardMul = 1; guardEnded(state, e); if (e.guardFx) e.guardFx.endBurst = null; } }
+  if (e.guardT > 0) { e.guardT -= dt; if (e.guardT <= 0) { e.guardT = 0; e.guardMul = 1; guardEnded(state, e); if (e.guardFx) { e.guardFx.endBurst = null; e.guardFx.front = 0; } } }
   if (e.shieldT > 0) { e.shieldT -= dt; if (e.shieldT <= 0) { e.shieldT = 0; if (e.shieldHp > 0) { e.shieldHp = 0; shieldEnded(state, e, false); } } }
   if (e.guardT > 0 && e.guardT - dt <= 0 && e.guardFx?.afterSpeed) { e.buffs.speed = e.guardFx.afterSpeed.dur; e.buffs.speedMul = e.guardFx.afterSpeed.mul; } // Brandpanzer: danach schneller
   e.ghostT = Math.max(0, (e.ghostT || 0) - dt);
@@ -224,7 +226,10 @@ function updateEntity(state, e, dt) {
   } else {
     const sp = speedOf(state, e);
     const m = e.move;
-    if (m.mode === 'dir') {
+    if (e.status.fear > 0 && e.fearFrom) { // Mondmaske: vor Schreck weglaufen
+      const dx = e.x - e.fearFrom.x, dz = e.z - e.fearFrom.z, l = Math.hypot(dx, dz) || 1;
+      vx = dx / l * sp; vz = dz / l * sp;
+    } else if (m.mode === 'dir') {
       vx = m.x * sp; vz = m.z * sp;
     } else if (m.mode === 'to' || m.mode === 'attack') {
       if (m.mode === 'attack') {
@@ -402,6 +407,7 @@ function updateZones(state, dt) {
     }
     if (z.t > 0) keep.push(z);
     else if (z.store) zoneEnded(state, z, owner); // Waldbrandbogen: Feuerwelle
+    else if (z.mercy) w3ZoneEnded(state, z); // Kraterfrist: Gerettete heilen
     else if (z.endBurst && owner && !owner.dead) { // Zone endet mit einem Schlag (Korallenorkan)
       const eb = z.endBurst;
       state.events.push({ type: 'fx', t: state.time, shape: 'circle', fx: eb.fx || 'quake', x: z.x, z: z.z, r: z.r, element: owner.def.element, id: owner.id });

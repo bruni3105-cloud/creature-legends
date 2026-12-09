@@ -6,6 +6,8 @@ import { formsOf } from './evolutions.js';
 import { buildStageKits } from './evolution-kits.js';
 import { KITS_W1, LOOKS_W1, W1_IDS, RARITY_MUL } from './wave1.js';
 import { KITS_W2, LOOKS_W2, W2_IDS } from './wave2.js';
+import { KITS_W3, LOOKS_W3, W3_IDS } from './wave3.js';
+import { PORTRAITS_W3 } from './portraits-w3.js';
 
 
 // Rollen aus der Insel-Arena
@@ -157,6 +159,7 @@ const KITS = {
 
 Object.assign(KITS, KITS_W1); // Welle 1 (19.11.2026)
 Object.assign(KITS, KITS_W2); // Welle 2 (08.12.2026)
+Object.assign(KITS, KITS_W3); // Welle 3 (09.12.2026)
 
 // Aussehen der PLATZHALTER-Figuren (Grundform + Farben, nach deinen Zeichnungen)
 export const LOOKS = {
@@ -183,8 +186,9 @@ const STAGES = [
 
 Object.assign(LOOKS, LOOKS_W1);
 Object.assign(LOOKS, LOOKS_W2);
+Object.assign(LOOKS, LOOKS_W3);
 
-export const KADER_IDS = [1, 94, 12, 24, 31, 42, 51, 64, 71, 83, ...W1_IDS, ...W2_IDS];
+export const KADER_IDS = [1, 94, 12, 24, 31, 42, 51, 64, 71, 83, ...W1_IDS, ...W2_IDS, ...W3_IDS];
 
 // Balancing-Feinwerte je Kreatur (NEU): power = Schaden, tough = Lebenspunkte, evo = [Entwicklung 1, 2, 3] (Schaden und Leben).
 // Ermittelt mit dem Balance-Labor (Tausende KI-gegen-KI-Duelle auf Level 1, 4, 9 und 15) mit allen Attacken-Varianten der Entwicklungen, Elementvorteil 50 %.
@@ -222,6 +226,17 @@ export const BALANCE = {
   77: { power: 2.003, tough: 1.213, evo: [1.213, 1.334, 1.357] }, // Rauchlindwurm
   82: { power: 1.091, tough: 1.028, evo: [1.104, 1.205, 1.379] }, // Gletscherbär
   92: { power: 1.059, tough: 1.02, evo: [1.032, 0.933, 0.85] }, // Klingenkranich
+  // Welle 3 (09.12.2026, Balance-Labor gegen alle 40 Kreaturen, ohne Seltenheits-Bonus gemessen)
+  6: { power: 1.178, tough: 1.046, evo: [1.227, 1.293, 1.361] }, // Vulkorn
+  16: { power: 0.785, tough: 0.913, evo: [1.223, 1.298, 1.42] }, // Tauchling
+  21: { power: 2.126, tough: 1.143, evo: [1.218, 1.343, 1.51] }, // Mooshase
+  34: { power: 1.688, tough: 1.18, evo: [1.243, 1.457, 1.348] }, // Wirbelwicht
+  45: { power: 1.213, tough: 1.054, evo: [1.183, 1.213, 1.42] }, // Schieferkäfer
+  53: { power: 1.255, tough: 1.067, evo: [1.234, 1.378, 1.498] }, // Schattenmaske
+  69: { power: 2.269, tough: 1.167, evo: [1.232, 1.39, 1.5] }, // Akkuhamster
+  74: { power: 1.228, tough: 1.061, evo: [1.286, 1.405, 1.609] }, // Stachelwyvern
+  84: { power: 1.305, tough: 1.081, evo: [1.123, 1.312, 1.316] }, // Eisrobbe
+  97: { power: 0.922, tough: 0.962, evo: [1.192, 1.223, 1.125] }, // Stoßgürtler
 };
 
 function makeCreature(id) {
@@ -240,7 +255,7 @@ function makeCreature(id) {
     role: r.role,
     rarity: r.rarity,
     movement: r.movement,
-    portrait: `img/creatures/${id}.webp`,
+    portrait: PORTRAITS_W3[id] || `img/creatures/${id}.webp`,
     talent: { id: 't' + id, name: r.talent, desc: r.talentText },
     kit,
     kits,

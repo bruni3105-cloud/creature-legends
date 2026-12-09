@@ -2,6 +2,7 @@
 // Je Kreatur: Entwicklung 1, 2, 3. Bilder liegen unter img/evo/<id>_<stufe>.webp,
 // die Grundform unter img/creatures/<id>.webp. Die Bilder sind Konzeptbilder (2D) –
 // Vorlagen für die späteren echten 3D-Modelle.
+import { PORTRAITS_W3 } from './portraits-w3.js'; // Welle 3: Porträts als Daten (Artefakt hat höchstens 512 Dateien)
 import { ROSTER } from './roster.js';
 
 export const EVOLUTION_NAMES = {
@@ -10,7 +11,7 @@ export const EVOLUTION_NAMES = {
   3: ["Brandzange", "Schlackenschere", "Vulkanpanzerkrabb"],
   4: ["Glutkauz", "Phönixkauz", "Solarfeder"],
   5: ["Brandmarder", "Flammenwiesel", "Infernomarder"],
-  6: ["Lavaramm", "Vulkandrohner", "Kraterherrscher"],
+  6: ["Lavaramm", "Vulkanstampfer", "Kraterherrscher"], // Welle 3: Namen angepasst (09.12.)
   7: ["Gluthorn", "Feuerhirsch", "Sonnenhirsch"], // Welle 2: Namen angepasst (08.12.)
   8: ["Schlackenkröter", "Glutbollwerk", "Vulkanbastion"],
   9: ["Zündkobold", "Flammenhäscher", "Aschenfürst"],
@@ -20,7 +21,7 @@ export const EVOLUTION_NAMES = {
   13: ["Strömungsreiher", "Flutsegler", "Wolkenflutkranich"],
   14: ["Strudelkrake", "Tiefengreifer", "Ozeankraken"],
   15: ["Schaumjäger", "Brandungswolf", "Tsunamifenrir"],
-  16: ["Blasentaucher", "Flossenwächter", "Arktikstrompinguin"],
+  16: ["Blasentaucher", "Flossenwächter", "Arktisstrompinguin"], // Welle 3: Namen angepasst (09.12.)
   17: ["Riffbock", "Perlmuttwidder", "Ozeanhorn"],
   18: ["Flussnatter", "Quellwyrm", "Kataraktschlange"],
   19: ["Seerosenspringer", "Lagunwächter", "Sumpfmonarch"],
@@ -49,7 +50,7 @@ export const EVOLUTION_NAMES = {
   42: ["Sandgräber", "Dünenjäger", "Wüstenverschlinger"],
   43: ["Amethystkröte", "Quarzstierkröte", "Kristallmonarch"],
   44: ["Terrakatt", "Lehmpanther", "Erdluchs"],
-  45: ["Schieferschild", "Plattenhorn", "Schieferfestung"],
+  45: ["Schildkäfer", "Plattenhorn", "Festungskäfer"], // Welle 3: Namen angepasst (09.12.)
   46: ["Obsidhorn", "Klingenbock", "Obsidianfürst"],
   47: ["Dünenwalzer", "Sandleviathan", "Wüstentitan"],
   48: ["Felsbohrer", "Granitwyrm", "Kernfresser"],
@@ -73,12 +74,12 @@ export const EVOLUTION_NAMES = {
   66: ["Tacholuchs", "Voltpanther", "Lichtstromlynx"],
   67: ["Elektrozange", "Donnerschere", "Plasmokrabb"],
   68: ["Neonflieger", "Voltschwinge", "Polarlichtlibelle"],
-  69: ["Batterhamster", "Megavoltbacke", "Donnerkugel"],
+  69: ["Batteriehamster", "Megavolthamster", "Donnerkugel"], // Welle 3: Namen angepasst (09.12.)
   70: ["Blitzstier", "Sturmstier", "Donnerkoloss"],
   71: ["Edelsteindrache", "Juwelenwyrm", "Saphirarchon"],
   72: ["Bronzelindwurm", "Kupferkaiser", "Erzdrache"],
   73: ["Sternflügler", "Astraldrache", "Kosmoswyrm"],
-  74: ["Stacheldrach", "Dornwyvern", "Himmelsstachel"],
+  74: ["Stacheldrache", "Dornwyvern", "Himmelswyvern"], // Welle 3: Namen angepasst (09.12.)
   75: ["Farnwyrm", "Waldschwinge", "Urwalddrache"],
   76: ["Perlendrache", "Korallenfürst", "Ozeandrache"],
   77: ["Aschenlindwurm", "Nebellindwurm", "Rauchkaiser"],
@@ -88,7 +89,7 @@ export const EVOLUTION_NAMES = {
   81: ["Schneeparder", "Frosträuber", "Polarlynx"],
   82: ["Gletscherpranke", "Eisbastion", "Permafrosttitan"],
   83: ["Eisgeweih", "Frosthirsch", "Winterkronhirsch"],
-  84: ["Frostflosse", "Eiswalrobbe", "Polarflossenfürst"],
+  84: ["Frostrobbe", "Eiswalross", "Polarflossenfürst"], // Welle 3: Namen angepasst (09.12.)
   85: ["Reifkauz", "Kristalleule", "Schneefederkaiser"],
   86: ["Eisprügler", "Frostbollwerk", "Gletschertitan"],
   87: ["Schneefuchs", "Reifmähner", "Nordlichtfuchs"],
@@ -101,7 +102,7 @@ export const EVOLUTION_NAMES = {
   94: ["Trittjäger", "Kampffuchs", "Klingenstürmer"],
   95: ["Karateschreiter", "Vierarmfaust", "Kampfmeisterinsekt"],
   96: ["Hiebkauz", "Kampfkauz", "Klingenflügler"],
-  97: ["Panzerboxer", "Stoßfaust", "Rammgürteltitan"],
+  97: ["Panzerboxer", "Faustgürtler", "Rammgürteltitan"], // Welle 3: Namen angepasst (09.12.)
   98: ["Faustspringer", "Krawallkröte", "Sprungchampion"],
   99: ["Bergkämpfer", "Silberrückenboxer", "Gipfelgorilla"],
   100: ["Wirbelpfote", "Schattenakrobat", "Sturmkrallenmeister"],
@@ -132,7 +133,7 @@ export function formsOf(id) {
   const base = ROSTER.find((r) => r.id === id);
   const evo = EVOLUTION_NAMES[id] || [];
   return [
-    { stage: 0, name: base.name, img: `img/creatures/${id}.webp` },
+    { stage: 0, name: base.name, img: PORTRAITS_W3[id] || `img/creatures/${id}.webp` },
     ...evo.map((name, i) => ({ stage: i + 1, name, img: `img/evo/${id}_${i + 1}.webp` })),
   ];
 }

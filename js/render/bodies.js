@@ -1397,6 +1397,375 @@ function buildSquirrel(k, look, stage) {
   return { body, bodyY: by, head, neck, legs, tails: [t], ears, tips: [t.metadata.tip], gait: 'quad', height: evo ? 1.7 : 1.35 };
 }
 
+// ===================== Welle 3 (09.12.2026): eigene Formen nach deinen Konzeptbildern =====================
+// Vulkorn: schweres Lava-Nashorn mit Basaltpanzer, glühenden Rissen und flammendem Nasenhorn
+function buildRhino(k, look, stage) {
+  const evo = stage > 0;
+  const c = { body: hex(look.body), belly: hex(look.belly), dark: hex(look.dark), lava: hex(look.accent), hot: hex(look.extra) };
+  k.mats.glow.emissiveColor = k.B.Color3.FromHexString(look.accent).scale(0.85);
+  const S = evo ? 1.15 : 0.95, by = 0.7 * S;
+  const crack = (p, n) => { const v = Math.abs(Math.sin(p[0] * 19 + p[2] * 7) * Math.sin(p[1] * 17 - p[2] * 11)); return mix(mix(c.body, c.dark, 0.25 + 0.3 * h1(Math.floor(p[0] * 9 + 9) * 7 + Math.floor(p[2] * 9 + 9))), c.lava, sstep(0.72, 0.9, v) * 0.9); };
+  const skin = (p, n) => mix(crack(p, n), c.belly, sstep(0.3, 0.9, -n[1]) * 0.5);
+  const body = k.node(k.root, [0, by, 0]);
+  k.ell(body, [0, 0, -0.04], [0.95 * S, 0.82 * S, 1.35 * S], skin, { seg: 18 });
+  k.ell(body, [0, 0.12 * S, 0.34 * S], [0.92 * S, 0.84 * S, 0.7 * S], skin, { seg: 16 });                        // Schulterbuckel
+  for (let i = 0; i < (evo ? 7 : 5); i++) for (const s of [-1, 1]) k.ell(body, [s * 0.28 * S, (0.32 - Math.abs(i - 2) * 0.02) * S, (0.4 - i * 0.2) * S], [0.34 * S, 0.12 * S, 0.3 * S], crack, { rot: [-0.2, 0, s * 0.5] }); // Panzerplatten
+  if (evo) for (let i = 0; i < 4; i++) k.cone(body, [0, 0.42 * S, (0.3 - i * 0.22) * S], 0.22 * S, 0.12 * S, C.vgrad(c.hot, c.lava), { mat: k.mats.glow, rot: [-0.3, 0, 0] }); // Glutkamm
+  const neck = k.node(body, [0, 0.06 * S, 0.68 * S], [0.15, 0, 0]);
+  const head = k.node(neck, [0, 0, 0.16 * S], [-0.15, 0, 0]);
+  k.ell(head, [0, 0, 0.06 * S], [0.52 * S, 0.46 * S, 0.62 * S], skin, { seg: 16 });
+  k.ell(head, [0, -0.08 * S, 0.34 * S], [0.36 * S, 0.3 * S, 0.3 * S], C.solid(mix(c.body, c.belly, 0.3)));       // Maul
+  const horn = k.node(head, [0, 0.06 * S, 0.42 * S], [-0.55, 0, 0]);
+  k.cone(horn, [0, 0.2 * S, 0], 0.48 * S * (evo ? 1.25 : 1), 0.26 * S, C.vgrad(c.hot, c.lava, -0.5, 0.2), { mat: k.mats.glow, tess: 10 }); // Flammenhorn
+  k.cone(head, [0, 0.2 * S, 0.22 * S], 0.18 * S, 0.12 * S, C.solid(c.dark), { rot: [-0.4, 0, 0] });
+  for (const s of [-1, 1]) k.eye(head, [0.2 * s * S, 0.08 * S, 0.24 * S], 0.07 * S, look.iris || '#ffb02a', s, { tall: 0.8, out: 0.7, lid: skin });
+  const ears = [];
+  for (const s of [-1, 1]) { const ep = k.node(head, [0.2 * s * S, 0.2 * S, -0.06 * S], [0, 0, -0.5 * s]); k.ell(ep, [0, 0.08 * S, 0], [0.1 * S, 0.18 * S, 0.06 * S], skin); ears.push(ep); }
+  const legs = [];
+  for (const [x, z, front] of [[-0.34, 0.44, true], [0.34, 0.44, true], [-0.36, -0.46, false], [0.36, -0.46, false]]) {
+    legs.push(k.leg(body, [x * S, -0.3 * S, z * S], { upper: 0.26 * S, lower: 0.24 * S, w: 0.28 * S, top: skin, mid: c.body, foot: c.dark, front, side: Math.sign(x), kneeRot: front ? 0.05 : -0.2, thigh: !front, claws: c.lava }));
+  }
+  const t = k.tail(body, [0, 0.14 * S, -0.74 * S], [{ len: 0.14 * S, d: 0.16 * S, color: skin }, { len: 0.12 * S, d: 0.12 * S, color: C.solid(c.lava), mat: k.mats.glow }], { pitch: 0.7 });
+  return { body, bodyY: by, head, neck, legs, tails: [t], ears, tips: [k.emitter(horn, [0, 0.45 * S, 0])], gait: 'quad', height: evo ? 2.2 : 1.8 };
+}
+
+// Tauchling: rundlicher Kampfpinguin, dunkelblauer Rücken, weißer Bauch, Kristallflossen, Federkrone, Luftblasen
+function buildPenguin(k, look, stage) {
+  const evo = stage > 0;
+  const c = { body: hex(look.body), belly: hex(look.belly), dark: hex(look.dark), ice: hex(look.accent), beak: hex(look.extra) };
+  k.mats.glow.emissiveColor = k.B.Color3.FromHexString(look.accent).scale(0.55);
+  const S = evo ? 1.12 : 0.92, by = 0.82 * S;
+  const coat = C.belly(c.body, c.belly, [0, -0.15, 1], 0.42);
+  const body = k.node(k.root, [0, by, 0]);
+  k.ell(body, [0, 0, 0], [0.78 * S, 0.98 * S, 0.74 * S], coat, { seg: 20 });
+  k.ell(body, [0, -0.3 * S, 0.06 * S], [0.72 * S, 0.5 * S, 0.66 * S], coat, { seg: 16 });                           // Bauch unten
+  const neck = k.node(body, [0, 0.42 * S, 0.04 * S]);
+  const head = k.node(neck, [0, 0.12 * S, 0.02 * S]);
+  k.ell(head, [0, 0.04 * S, 0], [0.56 * S, 0.5 * S, 0.52 * S], C.belly(c.body, c.belly, [0, -0.6, 1], 0.3), { seg: 18 });
+  k.ell(head, [0, -0.04 * S, 0.26 * S], [0.16 * S, 0.1 * S, 0.24 * S], C.vgrad(mix(c.beak, hex('#ffffff'), 0.3), c.beak), { mat: k.mats.shiny }); // Schnabel
+  for (const s of [-1, 1]) k.eye(head, [0.13 * s * S, 0.1 * S, 0.2 * S], 0.1 * S, look.iris || '#3ab0ff', s, { tall: 0.9, out: 0.4, lid: C.solid(c.dark) });
+  const ears = [];
+  for (let i = 0; i < (evo ? 5 : 3); i++) { const cp = k.node(head, [(i - (evo ? 2 : 1)) * 0.07 * S, 0.28 * S, -0.04 * S], [-0.5, 0, (i - (evo ? 2 : 1)) * 0.3]); k.ell(cp, [0, 0.1 * S, 0], [0.07 * S, 0.24 * S, 0.05 * S], C.vgrad(c.ice, c.body), { mat: k.mats.glow }); ears.push(cp); }
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = k.node(body, [0.38 * s * S, 0.16 * S, 0], [0, 0, 0.25 * s]);
+    const elbow = k.node(sh, [0, -0.12 * S, 0]);
+    k.ell(elbow, [0.04 * s * S, -0.18 * S, 0], [0.12 * S, 0.5 * S, 0.3 * S], C.vgrad(mix(c.ice, hex('#ffffff'), 0.4), c.ice), { mat: k.mats.glow }); // Kristallflosse
+    sh.metadata = { elbow, side: s, rest: 0 };
+    arms.push(sh);
+  }
+  const legs = [];
+  for (const s of [-1, 1]) legs.push(k.leg(body, [0.18 * s * S, -0.6 * S, 0.04 * S], { upper: 0.1 * S, lower: 0.1 * S, w: 0.12 * S, top: coat, mid: c.beak, foot: c.beak, front: s < 0, side: s, kneeRot: 0, paw: 0.1 * S }));
+  const t = k.tail(body, [0, -0.5 * S, -0.34 * S], [{ len: 0.12 * S, d: 0.16 * S, color: C.solid(c.dark) }], { pitch: 1.2 });
+  const bubble = k.emitter(head, [0.25 * S, 0.4 * S, 0]);
+  for (let i = 0; i < 3; i++) k.ell(head, [(0.24 + i * 0.07) * S, (0.36 + i * 0.12) * S, -0.02], [(0.08 + i * 0.03) * S, (0.08 + i * 0.03) * S, (0.08 + i * 0.03) * S], C.solid(mix(c.ice, hex('#ffffff'), 0.5)), { mat: k.mats.glow }); // Luftblasen
+  return { body, bodyY: by, head, neck, legs, arms, tails: [t], ears, tips: [bubble], gait: 'biped', height: evo ? 2.2 : 1.8 };
+}
+
+// Mooshase: grüner Hase aus Moos, riesige Farnblatt-Ohren, helle flauschige Brust, Spiralmuster
+function buildHare(k, look, stage) {
+  const evo = stage > 0;
+  const c = { body: hex(look.body), belly: hex(look.belly), dark: hex(look.dark), leaf: hex(look.accent), inner: hex(look.extra) };
+  const S = evo ? 1.15 : 0.92, by = 0.55 * S;
+  const moss = (p, n) => mix(mix(c.body, c.dark, 0.3 * h1(Math.floor(p[0] * 15 + 15) * 3 + Math.floor(p[1] * 15 + 15) * 7 + Math.floor(p[2] * 15 + 15))), c.leaf, sstep(0.82, 0.95, Math.abs(Math.sin(Math.hypot(p[0], p[1]) * 26))) * 0.6);
+  const fur = (p, n) => mix(moss(p, n), c.belly, sstep(0.35, 0.75, n[2] * 0.8 - n[1] * 0.5));
+  const body = k.node(k.root, [0, by, 0]);
+  k.ell(body, [0, 0, -0.06], [0.5 * S, 0.48 * S, 0.78 * S], fur, { seg: 18 });
+  k.ell(body, [0, 0.04 * S, 0.24 * S], [0.46 * S, 0.5 * S, 0.42 * S], fur);
+  for (let i = 0; i < 4; i++) k.cone(body, [(i - 1.5) * 0.07 * S, -0.06 * S, 0.42 * S], 0.14 * S, 0.1 * S, C.solid(c.belly), { rot: [2.4, 0, (i - 1.5) * 0.25] }); // Brustflaum
+  const neck = k.node(body, [0, 0.2 * S, 0.32 * S], [0.3, 0, 0]);
+  const head = k.node(neck, [0, 0.16 * S, 0.06 * S], [-0.3, 0, 0]);
+  k.ell(head, [0, 0, 0], [0.48 * S, 0.44 * S, 0.48 * S], fur, { seg: 16 });
+  k.ell(head, [0, -0.08 * S, 0.2 * S], [0.24 * S, 0.18 * S, 0.2 * S], C.solid(c.belly));
+  k.ell(head, [0, -0.02 * S, 0.3 * S], [0.06 * S, 0.045 * S, 0.04 * S], C.solid(hex('#e88a9a')), { mat: k.mats.shiny });
+  for (const s of [-1, 1]) k.eye(head, [0.14 * s * S, 0.06 * S, 0.16 * S], 0.11 * S, look.iris || '#5aa83a', s, { tall: 1.1, out: 0.45 });
+  const ears = [];
+  const leafC = (p) => mix(mix(c.leaf, c.dark, 0.25), c.leaf, sstep(0.4, 0.9, Math.abs(Math.sin(p[1] * 40))) );
+  for (const s of [-1, 1]) {
+    const ep = k.node(head, [0.12 * s * S, 0.22 * S, -0.04 * S], [-0.25, 0, -0.25 * s]);
+    const eh = (evo ? 0.8 : 0.62) * S;
+    k.ell(ep, [0, eh / 2, 0], [0.2 * S, eh, 0.07 * S], leafC, { seg: 12 });
+    k.ell(ep, [0, eh * 0.42, 0.03], [0.11 * S, eh * 0.7, 0.03 * S], C.solid(c.inner));
+    for (let i = 0; i < 4; i++) for (const q of [-1, 1]) k.ell(ep, [q * 0.1 * S, eh * (0.3 + i * 0.16), 0], [0.12 * S, 0.06 * S, 0.03 * S], C.solid(c.leaf), { rot: [0, 0, q * 0.7] }); // Farnfiedern
+    ears.push(ep);
+  }
+  const legs = [];
+  for (const [x, z, front] of [[-0.15, 0.26, true], [0.15, 0.26, true], [-0.18, -0.3, false], [0.18, -0.3, false]]) {
+    legs.push(k.leg(body, [x * S, -0.2 * S, z * S], { upper: (front ? 0.16 : 0.2) * S, lower: (front ? 0.16 : 0.22) * S, w: 0.09 * S, top: fur, mid: c.body, foot: c.belly, front, side: Math.sign(x), kneeRot: front ? 0.2 : -0.6, thigh: !front, paw: 0.08 }));
+  }
+  const t = k.tail(body, [0, 0.06 * S, -0.52 * S], [{ len: 0.08, d: 0.24 * S, color: C.solid(c.belly) }], { pitch: 0.9 });
+  return { body, bodyY: by, head, neck, legs, tails: [t], ears, tips: [], gait: 'quad', height: evo ? 1.8 : 1.4 };
+}
+
+// Wirbelwicht: kleiner Windgeist mit Kristallkrönchen, wehenden Haarsträhnen und einem Wirbel statt Beinen
+function buildWisp(k, look, stage) {
+  const evo = stage > 0;
+  const c = { body: hex(look.body), light: hex(look.belly), dark: hex(look.dark), gold: hex(look.accent) };
+  k.mats.body.alpha = 0.92;
+  k.mats.glow.emissiveColor = k.B.Color3.FromHexString(look.glow || look.body).scale(0.7);
+  const S = evo ? 1.15 : 0.88, by = 1.25 * S;
+  const swirl = (p, n) => mix(c.body, c.light, 0.5 + 0.5 * Math.sin(Math.atan2(p[2], p[0]) * 3 + p[1] * 14));
+  const body = k.node(k.root, [0, by, 0]);
+  k.ell(body, [0, 0, 0], [0.48 * S, 0.5 * S, 0.42 * S], swirl, { seg: 16 });                                     // Oberkörper
+  const neck = k.node(body, [0, 0.3 * S, 0.02]);
+  const head = k.node(neck, [0, 0.2 * S, 0]);
+  k.ell(head, [0, 0, 0], [0.5 * S, 0.48 * S, 0.46 * S], C.vgrad(c.light, mix(c.light, c.body, 0.3)), { seg: 18 });
+  for (const s of [-1, 1]) k.eye(head, [0.12 * s * S, 0.0, 0.19 * S], 0.1 * S, look.iris || '#4a8aff', s, { tall: 1.15, out: 0.35 });
+  k.ell(head, [0, -0.13 * S, 0.2 * S], [0.08 * S, 0.04 * S, 0.03 * S], C.solid(hex('#e07a8a')));
+  // Krönchen
+  k.torus(head, [0, 0.2 * S, 0], 0.36 * S, 0.035 * S, C.solid(c.gold), { mat: k.mats.shiny, rot: [0.25, 0, 0] });
+  k.crystal(head, [0, 0.26 * S, 0.14 * S], 0.06 * S, C.solid(hex('#6ab8ff')), { scl: [0.8, 1.4, 0.6] });
+  // wehende Haarsträhnen
+  const ears = [];
+  for (let i = 0; i < (evo ? 8 : 5); i++) {
+    const a = (i / ((evo ? 8 : 5) - 1) - 0.5) * 2.4;
+    const st = k.node(head, [Math.sin(a) * 0.2 * S, 0.14 * S, -0.12 * S], [-1.3, a * 0.5, 0]);
+    k.ell(st, [0, 0.24 * S, 0], [0.12 * S, 0.55 * S, 0.06 * S], C.vgrad(c.light, c.body), { rot: [0, 0, Math.sin(i * 2) * 0.3] });
+    ears.push(st);
+  }
+  // Arme
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = k.node(body, [0.24 * s * S, 0.1 * S, 0.02], [0, 0, 0.9 * s]);
+    k.ell(sh, [0, -0.13 * S, 0], [0.1 * S, 0.3 * S, 0.1 * S], swirl);
+    const elbow = k.node(sh, [0, -0.26 * S, 0], [-0.5, 0, 0]);
+    k.ell(elbow, [0, -0.1 * S, 0], [0.08 * S, 0.24 * S, 0.08 * S], C.solid(c.light));
+    sh.metadata = { elbow, side: s, rest: 0 };
+    arms.push(sh);
+  }
+  // Wirbel-Unterleib: Kette aus kleiner werdenden Ringen
+  const tails = [];
+  const segs = [];
+  for (let j = 0; j < (evo ? 6 : 5); j++) segs.push({ len: 0.2 * S, d: (0.42 - j * 0.07) * S, color: swirl, bend: 0.22, mat: j > 2 ? k.mats.glow : undefined });
+  tails.push(k.tail(body, [0, -0.25 * S, 0], segs, { pitch: -1.35 }));
+  return { body, bodyY: by, head, neck, legs: [], arms, tails, ears, tips: [tails[0].metadata.tip], gait: 'hover', height: evo ? 2.3 : 1.8 };
+}
+
+// Schieferkäfer: schwerer Käfer mit überlappenden Schieferplatten, sechs Krallenbeinen und glühenden Augen
+function buildBeetle(k, look, stage) {
+  const evo = stage > 0;
+  const c = { slate: hex(look.body), under: hex(look.belly), dark: hex(look.dark), eye: hex(look.accent), light: hex(look.extra) };
+  k.mats.glow.emissiveColor = k.B.Color3.FromHexString(look.accent).scale(0.9);
+  const S = evo ? 1.15 : 0.92, by = 0.68 * S;
+  const stone = (p, n) => mix(mix(c.dark, c.slate, 0.55 + 0.35 * h1(Math.floor(p[0] * 8 + 8) * 11 + Math.floor(p[1] * 8 + 8) * 5 + Math.floor(p[2] * 8 + 8))), c.light, sstep(0.6, 0.95, n[1] * 0.7 + n[2] * 0.4) * 0.5);
+  const body = k.node(k.root, [0, by, 0]);
+  k.ell(body, [0, 0, -0.02], [0.92 * S, 0.5 * S, 1.2 * S], C.solid(c.under), { seg: 16 });
+  const np = evo ? 9 : 7;
+  for (let i = 0; i < np; i++) { // Schieferplatten, überlappend wie Schindeln, nach hinten gerichtet
+    const z = (0.42 - i * (1.0 / np)) * S;
+    for (const s of [-1, 1]) k.box(body, [s * 0.22 * S, (0.26 + Math.sin(i / np * Math.PI) * 0.06) * S, z], 0.5 * S, 0.07 * S, 0.34 * S, stone, { rot: [-0.25, s * 0.15, s * 0.55] });
+    if (i % 2 === 0) k.box(body, [0, (0.34 + Math.sin(i / np * Math.PI) * 0.06) * S, z - 0.06 * S], 0.34 * S, 0.07 * S, 0.3 * S, stone, { rot: [-0.3, 0, 0] });
+  }
+  if (evo) for (let i = 0; i < 5; i++) k.cone(body, [((i % 2) - 0.5) * 0.4 * S, 0.46 * S, (0.3 - i * 0.18) * S], 0.36 * S, 0.12 * S, stone, { rot: [-1.1, 0, ((i % 2) - 0.5) * 0.6] }); // Plattenstacheln
+  const neck = k.node(body, [0, 0.0, 0.6 * S]);
+  const head = k.node(neck, [0, 0.02, 0.1 * S]);
+  k.ell(head, [0, 0, 0.04 * S], [0.5 * S, 0.34 * S, 0.36 * S], stone, { seg: 14 });
+  for (const s of [-1, 1]) k.ell(head, [0.14 * s * S, 0.05 * S, 0.2 * S], [0.1 * S, 0.07 * S, 0.06 * S], C.solid(c.eye), { mat: k.mats.glow }); // glühende Augen
+  for (const s of [-1, 1]) k.cone(head, [0.1 * s * S, -0.08 * S, 0.28 * S], 0.22 * S, 0.07 * S, C.solid(c.dark), { rot: [1.6, 0, s * 0.4], mat: k.mats.shiny }); // Mundzangen
+  const ears = [];
+  const legs = [];
+  const spots = [[-0.4, 0.34, true], [0.4, 0.34, true], [-0.44, -0.3, false], [0.44, -0.3, false], [-0.44, 0.02, true], [0.44, 0.02, false]];
+  for (const [x, z, front] of spots) {
+    const hip = k.leg(body, [x * S, -0.1 * S, z * S], { upper: 0.3 * S, lower: 0.36 * S, w: 0.1 * S, top: stone, mid: c.slate, foot: c.dark, front, side: Math.sign(x), kneeRot: 0.55, claws: c.light });
+    hip.rotation.z = -0.55 * Math.sign(x); hip.metadata.splay = -0.55 * Math.sign(x);
+    legs.push(hip);
+  }
+  return { body, bodyY: by, head, neck, legs, tails: [], ears, tips: [], gait: 'quad', height: evo ? 1.7 : 1.3 };
+}
+
+// Schattenmaske: schlanker Schattenfuchs mit weißer Maske, violetten Rauchschweifen und leuchtenden Augen
+function buildMaskFox(k, look, stage) {
+  const evo = stage > 0;
+  const c = { body: hex(look.body), light: hex(look.belly), dark: hex(look.dark), glowC: hex(look.accent), mask: hex(look.extra) };
+  k.mats.glow.emissiveColor = k.B.Color3.FromHexString(look.accent).scale(0.8);
+  const S = evo ? 1.12 : 0.92, by = 0.62 * S;
+  const fur = (p, n) => mix(c.dark, c.body, sstep(-0.4, 0.6, n[1] + 0.3 * Math.sin(p[2] * 20 + p[0] * 9)));
+  const body = k.node(k.root, [0, by, 0]);
+  k.ell(body, [0, 0, -0.02], [0.44 * S, 0.44 * S, 0.95 * S], fur, { seg: 18 });
+  k.ell(body, [0, 0.03 * S, 0.3 * S], [0.46 * S, 0.48 * S, 0.46 * S], fur);
+  for (let i = 0; i < 6; i++) k.cone(body, [(h1(i) - 0.5) * 0.3 * S, 0.2 * S, (0.35 - i * 0.14) * S], 0.3 * S, 0.12 * S, C.vgrad(c.glowC, c.body), { rot: [-1.0, 0, (h1(i + 3) - 0.5) * 0.8], mat: i % 2 ? k.mats.glow : undefined }); // Rauchzacken
+  const neck = k.node(body, [0, 0.2 * S, 0.42 * S], [0.35, 0, 0]);
+  k.ell(neck, [0, 0.08 * S, 0], [0.26 * S, 0.34 * S, 0.26 * S], fur);
+  const head = k.node(neck, [0, 0.22 * S, 0.04 * S], [-0.35, 0, 0]);
+  k.ell(head, [0, 0, 0], [0.42 * S, 0.38 * S, 0.44 * S], fur, { seg: 16 });
+  const maskC = (p, n) => mix(c.mask, c.glowC, sstep(0.86, 0.96, Math.abs(Math.sin(p[0] * 14 + p[1] * 7))) * 0.7);
+  k.ell(head, [0, 0.03 * S, 0.17 * S], [0.36 * S, 0.3 * S, 0.16 * S], maskC, { seg: 16, mat: k.mats.shiny });      // Maske (flacher Gesichtsschild)
+  k.ell(head, [0, -0.07 * S, 0.27 * S], [0.14 * S, 0.11 * S, 0.18 * S], maskC, { mat: k.mats.shiny });             // Maskenschnauze
+  for (const s of [-1, 1]) k.ell(head, [0.1 * s * S, 0.05 * S, 0.27 * S], [0.09 * S, 0.05 * S, 0.04 * S], C.solid(c.glowC), { mat: k.mats.glow, rot: [0, 0, -0.35 * s] }); // leuchtende Augenschlitze
+  const ears = [];
+  for (const s of [-1, 1]) { const ep = k.node(head, [0.13 * s * S, 0.18 * S, -0.04 * S], [-0.1, 0, -0.3 * s]); k.cone(ep, [0, 0.16 * S, 0], 0.34 * S, 0.2 * S, C.tip(c.body, c.glowC, 1, 0.1, 0.45), { scl: [1, 1, 0.45], tess: 10 }); ears.push(ep); }
+  const legs = [];
+  for (const [x, z, front] of [[-0.14, 0.32, true], [0.14, 0.32, true], [-0.15, -0.32, false], [0.15, -0.32, false]]) {
+    legs.push(k.leg(body, [x * S, -0.16 * S, z * S], { upper: 0.24 * S, lower: 0.26 * S, w: 0.09 * S, top: fur, mid: c.body, foot: c.dark, front, side: Math.sign(x), kneeRot: front ? 0.15 : -0.3, thigh: !front, claws: c.glowC }));
+  }
+  const tails = [];
+  for (let i = 0; i < (evo ? 3 : 2); i++) {
+    const yaw = (i - ((evo ? 3 : 2) - 1) / 2) * 0.5;
+    tails.push(k.tail(body, [0, 0.1 * S, -0.5 * S], [{ len: 0.24 * S, d: 0.2 * S, color: fur }, { len: 0.26 * S, d: 0.26 * S, color: C.solid(c.body) }, { len: 0.24 * S, d: 0.22 * S, color: C.vgrad(c.glowC, c.body), mat: k.mats.glow }, { len: 0.2 * S, d: 0.14 * S, color: C.solid(c.glowC), mat: k.mats.glow, bend: 0.3 }], { yaw, pitch: 0.4 + Math.abs(yaw) * 0.3 }));
+  }
+  return { body, bodyY: by, head, neck, legs, tails, ears, tips: tails.map((t) => t.metadata.tip), gait: 'quad', height: evo ? 1.8 : 1.45 };
+}
+
+// Akkuhamster: kugelrunder Hamster mit leuchtenden Batterie-Backen, Blitz auf dem Bauch und Stecker-Schwanz
+function buildHamster(k, look, stage) {
+  const evo = stage > 0;
+  const c = { body: hex(look.body), belly: hex(look.belly), dark: hex(look.dark), cheek: hex(look.accent), bolt: hex(look.extra) };
+  k.mats.glow.emissiveColor = k.B.Color3.FromHexString(look.accent).scale(0.75);
+  const S = evo ? 1.15 : 0.95, by = 0.62 * S;
+  const fur = (p, n) => mix(mix(c.body, mix(c.body, c.dark, 0.25), sstep(0.6, 0.9, Math.abs(Math.sin(p[1] * 40 + p[0] * 13)))), c.belly, sstep(0.3, 0.7, n[2] * 0.9 - n[1] * 0.3));
+  const body = k.node(k.root, [0, by, 0]);
+  k.ell(body, [0, 0, 0], [0.92 * S, 0.88 * S, 0.9 * S], fur, { seg: 22 });
+  k.box(body, [0, -0.02 * S, 0.44 * S], 0.08 * S, 0.24 * S, 0.04 * S, C.solid(c.bolt), { mat: k.mats.glow, rot: [0, 0, 0.45] });   // Blitz auf dem Bauch
+  k.box(body, [0.04 * S, -0.14 * S, 0.43 * S], 0.06 * S, 0.16 * S, 0.04 * S, C.solid(c.bolt), { mat: k.mats.glow, rot: [0, 0, -0.45] });
+  const neck = k.node(body, [0, 0.36 * S, 0.12 * S]);
+  const head = k.node(neck, [0, 0.12 * S, 0.06 * S]);
+  k.ell(head, [0, 0, 0], [0.62 * S, 0.52 * S, 0.54 * S], fur, { seg: 18 });
+  for (const s of [-1, 1]) k.ell(head, [0.3 * s * S, -0.12 * S, 0.02 * S], [(evo ? 0.3 : 0.26) * S, 0.24 * S, 0.26 * S], (p, n) => mix(c.cheek, hex('#ffffff'), sstep(0.5, 0.95, n[1] * 0.6 + n[2] * 0.4) * 0.5), { mat: k.mats.glow }); // Batteriebacken
+  k.ell(head, [0, -0.06 * S, 0.24 * S], [0.14 * S, 0.1 * S, 0.1 * S], C.solid(c.belly));
+  k.ell(head, [0, -0.01 * S, 0.29 * S], [0.06 * S, 0.04 * S, 0.04 * S], C.solid(hex('#e88a9a')), { mat: k.mats.shiny });
+  k.ell(head, [0, -0.13 * S, 0.27 * S], [0.12 * S, 0.06 * S, 0.04 * S], C.solid(hex('#5a2030')));                   // offenes Maul
+  for (const s of [-1, 1]) k.eye(head, [0.13 * s * S, 0.08 * S, 0.2 * S], 0.09 * S, look.iris || '#3a2a10', s, { tall: 1.0, out: 0.4, lid: fur });
+  const ears = [];
+  for (const s of [-1, 1]) { const ep = k.node(head, [0.2 * s * S, 0.22 * S, -0.04 * S], [0, 0, -0.35 * s]); k.ell(ep, [0, 0.06 * S, 0], [0.18 * S, 0.18 * S, 0.06 * S], C.belly(c.body, hex('#e8a0a0'), [0, 0, 1], 0.4)); ears.push(ep); }
+  if (evo) for (let i = 0; i < 4; i++) k.box(head, [(i - 1.5) * 0.1 * S, 0.3 * S, -0.06 * S], 0.04 * S, 0.18 * S, 0.04 * S, C.solid(c.bolt), { mat: k.mats.glow, rot: [0, 0, (i - 1.5) * 0.4] }); // Funkenschopf
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = k.node(body, [0.36 * s * S, 0.06 * S, 0.3 * S], [0.4, 0, 0.3 * s]);
+    const elbow = k.node(sh, [0, -0.1 * S, 0]);
+    k.ell(elbow, [0, -0.08 * S, 0], [0.16 * S, 0.22 * S, 0.16 * S], fur);
+    sh.metadata = { elbow, side: s, rest: 0 };
+    arms.push(sh);
+  }
+  const legs = [];
+  for (const [x, z, front] of [[-0.26, 0.24, true], [0.26, 0.24, true], [-0.28, -0.2, false], [0.28, -0.2, false]]) {
+    legs.push(k.leg(body, [x * S, -0.42 * S, z * S], { upper: 0.08 * S, lower: 0.08 * S, w: 0.13 * S, top: fur, mid: c.body, foot: hex('#f0b0a0'), front, side: Math.sign(x), kneeRot: 0, paw: 0.08 }));
+  }
+  // Stecker-Schwanz: Kabel als Kette, am Ende ein Stecker mit Kontakten
+  const segs = [];
+  for (let i = 0; i < 5; i++) segs.push({ len: 0.16 * S, d: 0.08 * S, color: C.solid(hex('#3a2a20')), bend: -0.3,
+    extra: i === 4 ? (seg) => { k.box(seg, [0, 0, -0.2 * S], 0.18 * S, 0.14 * S, 0.22 * S, C.solid(hex('#4a3a30')), { mat: k.mats.shiny }); for (const s of [-1, 1]) k.box(seg, [0.04 * s * S, 0, -0.36 * S], 0.03 * S, 0.03 * S, 0.12 * S, C.solid(c.bolt), { mat: k.mats.glow }); } : null });
+  const t = k.tail(body, [0, -0.1 * S, -0.44 * S], segs, { pitch: -0.4 });
+  return { body, bodyY: by, head, neck, legs, arms, tails: [t], ears, tips: [t.metadata.tip], gait: 'quad', height: evo ? 2.0 : 1.6 };
+}
+
+// Stachelwyvern: Flugdrache mit roten Rückendornen, grüner Schuppenbrust, Hautflügeln und Stachelschwanz
+function buildWyvern(k, look, stage) {
+  const evo = stage > 0;
+  const c = { body: hex(look.body), belly: hex(look.belly), dark: hex(look.dark), spike: hex(look.accent), membrane: hex(look.extra) };
+  const S = evo ? 1.12 : 0.9, by = 1.35;
+  const scale = (p, n) => mix(mix(c.body, c.dark, 0.3 * h1(Math.floor(p[0] * 12 + 12) * 5 + Math.floor(p[2] * 12 + 12) * 3)), c.belly, sstep(0.2, 0.75, -n[1] * 0.8 + n[2] * 0.4));
+  const body = k.node(k.root, [0, by, 0]);
+  k.ell(body, [0, 0, 0], [0.62 * S, 0.62 * S, 1.05 * S], scale, { seg: 18 });
+  for (let i = 0; i < (evo ? 8 : 6); i++) k.cone(body, [0, 0.3 * S, (0.36 - i * 0.12) * S], 0.24 * S, 0.1 * S, C.vgrad(c.spike, c.dark), { rot: [-0.5, 0, 0], mat: k.mats.shiny }); // Rückendornen
+  const neck = k.node(body, [0, 0.16 * S, 0.42 * S], [0.6, 0, 0]);
+  k.ell(neck, [0, 0.16 * S, 0], [0.24 * S, 0.44 * S, 0.26 * S], scale);
+  const head = k.node(neck, [0, 0.36 * S, 0.02], [-0.6, 0, 0]);
+  k.ell(head, [0, 0, 0.04 * S], [0.34 * S, 0.3 * S, 0.42 * S], scale, { seg: 16 });
+  k.ell(head, [0, -0.06 * S, 0.24 * S], [0.24 * S, 0.14 * S, 0.28 * S], scale);
+  k.ell(head, [0, -0.1 * S, 0.26 * S], [0.2 * S, 0.05 * S, 0.24 * S], C.solid(hex('#c43a4a')));
+  for (const s of [-1, 1]) k.eye(head, [0.12 * s * S, 0.06 * S, 0.14 * S], 0.08 * S, look.iris || '#ffcf3a', s, { tall: 0.8, out: 0.6, lid: scale });
+  const ears = [];
+  for (let i = 0; i < (evo ? 7 : 5); i++) { const a = (i - ((evo ? 7 : 5) - 1) / 2) * 0.4; const cp = k.node(head, [Math.sin(a) * 0.12 * S, 0.14 * S, -0.1 * S], [-1.0, 0, -a]); k.cone(cp, [0, 0.14 * S, 0], 0.3 * S, 0.07 * S, C.vgrad(c.spike, c.dark), { mat: k.mats.shiny }); ears.push(cp); } // Dornenkrone
+  const wings = [];
+  const span = evo ? 0.8 : 0.6;
+  for (const s of [-1, 1]) {
+    const wp = k.node(body, [0.22 * s * S, 0.2 * S, 0.12 * S]);
+    k.cyl(wp, [0.3 * s * span, 0, 0], 0.62 * span, 0.06 * S, 0.1 * S, C.solid(c.body), { rot: [0, 0, Math.PI / 2] });                 // Flügelknochen
+    k.ell(wp, [0.32 * s * span, -0.02, -0.18 * S], [0.62 * span, 0.04, 0.44 * S], C.vgrad(mix(c.membrane, c.spike, 0.35), mix(c.body, c.spike, 0.5)));  // Flughaut innen
+    const outer = k.node(wp, [0.6 * s * span, 0, 0]);
+    k.cyl(outer, [0.28 * s * span, 0, 0], 0.56 * span, 0.04 * S, 0.06 * S, C.solid(c.body), { rot: [0, 0, Math.PI / 2] });
+    for (let i = 0; i < 3; i++) k.ell(outer, [(0.2 + i * 0.12) * s * span, -0.02, -(0.22 + i * 0.06) * S], [0.32 * span, 0.03, (0.5 - i * 0.08) * S], C.vgrad(mix(c.membrane, c.spike, 0.35), mix(c.body, c.spike, 0.6)), { rot: [0, s * (0.2 + i * 0.25), 0] });
+    k.cone(outer, [0.58 * s * span, 0, 0], 0.16 * S, 0.06 * S, C.solid(c.spike), { rot: [0, 0, -s * Math.PI / 2], mat: k.mats.shiny });
+    wp.metadata = { outer, side: s };
+    wings.push(wp);
+  }
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hip = k.node(body, [0.18 * s * S, -0.3 * S, -0.1 * S]);
+    k.ell(hip, [0, -0.08, 0], [0.16 * S, 0.26 * S, 0.18 * S], scale);
+    k.cyl(hip, [0, -0.26 * S, 0.04], 0.2 * S, 0.06 * S, 0.05 * S, C.solid(c.dark));
+    for (const a of [-0.5, 0, 0.5]) k.cone(hip, [Math.sin(a) * 0.05, -0.36 * S, 0.08], 0.12, 0.04, C.solid(c.spike), { rot: [Math.PI / 2, a, 0], mat: k.mats.shiny });
+    hip.metadata = { side: s };
+    legs.push(hip);
+  }
+  const segs = [];
+  for (let i = 0; i < (evo ? 6 : 5); i++) segs.push({ len: 0.22 * S, d: (0.24 - i * 0.035) * S, color: scale, bend: 0.12, extra: (seg) => k.cone(seg, [0, 0.08 * S, -0.08 * S], 0.12 * S, 0.05 * S, C.solid(c.spike), { rot: [-0.6, 0, 0], mat: k.mats.shiny }) });
+  segs[segs.length - 1].extra = (seg) => { for (const s of [-1, 0, 1]) k.cone(seg, [s * 0.06 * S, 0, -0.24 * S], 0.22 * S, 0.08 * S, C.solid(c.spike), { rot: [-Math.PI / 2, 0, s * 0.5], mat: k.mats.shiny }); }; // Schwanzstachel
+  const t = k.tail(body, [0, 0, -0.5 * S], segs, { pitch: 0.15 });
+  return { body, bodyY: by, head, neck, legs, wings, tails: [t], ears, tips: [], gait: 'fly', height: evo ? 2.6 : 2.2 };
+}
+
+// Eisrobbe: graublaue Robbe mit hellem Bauch, Schnurrhaaren, Eiskristall-Flossen und Schneeflocke an der Schwanzflosse
+function buildSeal(k, look, stage) {
+  const evo = stage > 0;
+  const c = { body: hex(look.body), belly: hex(look.belly), dark: hex(look.dark), ice: hex(look.accent), frost: hex(look.extra) };
+  k.mats.glow.emissiveColor = k.B.Color3.FromHexString(look.glow || look.accent).scale(0.6);
+  const S = evo ? 1.15 : 0.95, by = 0.5 * S;
+  const coat = (p, n) => mix(mix(c.body, c.dark, sstep(0.75, 0.95, h1(Math.floor(p[0] * 14 + 14) * 13 + Math.floor(p[2] * 14 + 14) * 7)) * 0.5), c.belly, sstep(0.1, 0.6, -n[1] * 0.8 + n[2] * 0.3));
+  const body = k.node(k.root, [0, by, 0]);
+  k.ell(body, [0, 0, 0], [0.7 * S, 0.62 * S, 1.2 * S], coat, { seg: 20 });
+  k.ell(body, [0, 0.12 * S, 0.36 * S], [0.62 * S, 0.66 * S, 0.6 * S], coat, { seg: 16 });                       // Brust aufgerichtet
+  const neck = k.node(body, [0, 0.36 * S, 0.5 * S], [0.4, 0, 0]);
+  k.ell(neck, [0, 0.08 * S, 0], [0.42 * S, 0.4 * S, 0.4 * S], coat);
+  const head = k.node(neck, [0, 0.24 * S, 0.08 * S], [-0.5, 0, 0]);
+  k.ell(head, [0, 0, 0.02 * S], [0.48 * S, 0.44 * S, 0.5 * S], coat, { seg: 18 });
+  k.ell(head, [0, -0.06 * S, 0.22 * S], [0.28 * S, 0.2 * S, 0.22 * S], C.solid(c.belly));                         // Schnauze
+  k.ell(head, [0, 0.0, 0.32 * S], [0.08 * S, 0.06 * S, 0.05 * S], C.solid(hex('#1a1a24')), { mat: k.mats.shiny });
+  k.ell(head, [0, -0.13 * S, 0.27 * S], [0.12 * S, 0.06 * S, 0.05 * S], C.solid(hex('#c05060')));
+  for (const s of [-1, 1]) { k.eye(head, [0.14 * s * S, 0.08 * S, 0.18 * S], 0.11 * S, look.iris || '#1a2a4a', s, { tall: 1.05, out: 0.4 }); for (let i = 0; i < 3; i++) k.cyl(head, [0.18 * s * S, (-0.04 - i * 0.03) * S, 0.26 * S], 0.3 * S, 0.012, 0.012, C.solid(hex('#f4f8ff')), { rot: [0, 0, Math.PI / 2 + s * (0.1 - i * 0.12)] }); } // Schnurrhaare
+  const ears = [];
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = k.node(body, [0.3 * s * S, -0.2 * S, 0.4 * S], [0.5, 0, 0.55 * s]);
+    const elbow = k.node(sh, [0, -0.06 * S, 0]);
+    k.ell(elbow, [0, -0.12 * S, 0.04], [0.14 * S, 0.34 * S, 0.26 * S], C.vgrad(c.ice, mix(c.ice, hex('#ffffff'), 0.4)), { mat: k.mats.glow }); // Eisflosse
+    sh.metadata = { elbow, side: s, rest: 0 };
+    arms.push(sh);
+  }
+  // Hinterleib mit Schwanzflosse aus Eis
+  const segs = [{ len: 0.32 * S, d: 0.5 * S, color: coat }, { len: 0.3 * S, d: 0.34 * S, color: coat, bend: -0.15 },
+    { len: 0.2 * S, d: 0.18 * S, color: coat, bend: -0.25, extra: (seg) => { for (const s of [-1, 1]) k.ell(seg, [s * 0.24 * S, 0.12 * S, -0.22 * S], [0.42 * S, 0.08 * S, 0.34 * S], C.vgrad(mix(c.ice, hex('#ffffff'), 0.5), c.ice), { mat: k.mats.glow, rot: [0.6, s * 0.4, s * 0.3] }); if (evo) k.crystal(seg, [0, 0.2 * S, -0.2 * S], 0.1 * S, C.solid(c.frost), { scl: [1, 1.6, 0.4] }); } }];
+  const t = k.tail(body, [0, -0.06 * S, -0.7 * S], segs, { pitch: -0.15 });
+  if (evo) for (let i = 0; i < 5; i++) k.crystal(body, [(h1(i) - 0.5) * 0.4 * S, 0.34 * S, (0.2 - i * 0.18) * S], 0.08 * S, C.solid(c.frost), { scl: [0.6, 2, 0.8], rot: [-0.4, 0, (h1(i + 2) - 0.5) * 0.6] }); // Eiszacken
+  return { body, bodyY: by, head, neck, legs: [], arms, tails: [t], ears, tips: [t.metadata.tip], gait: 'slither', height: evo ? 1.8 : 1.4 };
+}
+
+// Stoßgürtler: aufrecht stehendes Gürteltier mit Bänderpanzer und großen Fäusten – ein Boxer
+function buildArmadillo(k, look, stage) {
+  const evo = stage > 0;
+  const c = { shell: hex(look.body), belly: hex(look.belly), dark: hex(look.dark), band: hex(look.accent), light: hex(look.extra) };
+  const S = evo ? 1 : 0.78, bodyY = evo ? 1.3 : 1.0;
+  const bands = (p, n) => mix(mix(c.shell, c.band, sstep(0.75, 0.9, Math.abs(Math.sin(p[1] * 22)))), c.light, sstep(0.7, 0.95, n[1] * 0.6 + n[2] * 0.3) * 0.4);
+  const scaleC = (p) => mix(c.shell, c.dark, sstep(0.8, 0.95, Math.abs(Math.sin(p[0] * 30) * Math.sin(p[1] * 30))));
+  const body = k.node(k.root, [0, bodyY, 0]);
+  k.ell(body, [0, 0, -0.08 * S], [1.0 * S, 1.1 * S, 0.9 * S], bands, { seg: 18 });                                  // Rückenpanzer
+  k.ell(body, [0, -0.05 * S, 0.22 * S], [0.78 * S, 0.94 * S, 0.5 * S], C.vgrad(c.belly, mix(c.belly, c.dark, 0.2)), { seg: 16 }); // Bauch
+  for (let i = 0; i < (evo ? 6 : 4); i++) k.torus(body, [0, (0.42 - i * 0.16) * S, -0.1 * S], (0.92 - Math.abs(i - 2) * 0.06) * S, 0.05 * S, C.solid(c.band), { rot: [0.1, 0, 0], scl: [1, 1, 0.9] }); // Panzerbänder
+  const neck = k.node(body, [0, 0.56 * S, 0.12 * S]);
+  const head = k.node(neck, [0, 0.12 * S, 0.04 * S]);
+  k.ell(head, [0, 0, 0], [0.46 * S, 0.42 * S, 0.5 * S], scaleC, { seg: 14 });
+  k.ell(head, [0, -0.06 * S, 0.26 * S], [0.22 * S, 0.18 * S, 0.3 * S], C.solid(mix(c.belly, c.shell, 0.3)));           // Schnauze
+  k.ell(head, [0, -0.15 * S, 0.3 * S], [0.14 * S, 0.05 * S, 0.08 * S], C.solid(hex('#5a2030')));
+  for (const s of [-1, 1]) k.eye(head, [0.13 * s * S, 0.06 * S, 0.18 * S], 0.08 * S, look.iris || '#6a3a10', s, { tall: 0.75, out: 0.5, lid: scaleC });
+  const ears = [];
+  for (const s of [-1, 1]) { const ep = k.node(head, [0.16 * s * S, 0.2 * S, -0.06 * S], [0, 0, -0.4 * s]); k.ell(ep, [0, 0.08 * S, 0], [0.1 * S, 0.18 * S, 0.06 * S], scaleC); ears.push(ep); }
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = k.node(body, [0.56 * s * S, 0.28 * S, 0.1 * S], [0, 0, 0.2 * s]);
+    k.ell(sh, [0, 0, 0], [0.36 * S, 0.34 * S, 0.34 * S], bands);
+    k.cyl(sh, [0, -0.3 * S, 0], 0.5 * S, 0.22 * S, 0.2 * S, scaleC);
+    const elbow = k.node(sh, [0, -0.56 * S, 0], [-0.3, 0, 0]);
+    k.cyl(elbow, [0, -0.18 * S, 0], 0.38 * S, 0.2 * S, 0.22 * S, scaleC);
+    k.ell(elbow, [0, -0.5 * S, 0.08 * S], [0.56 * S, 0.52 * S, 0.58 * S], C.belly(c.dark, c.shell, [0, 0.4, 0.9], 0.35), { mat: k.mats.shiny }); // Panzerfaust
+    sh.metadata = { elbow, side: s, rest: 0 };
+    arms.push(sh);
+  }
+  const legs = [];
+  for (const s of [-1, 1]) legs.push(k.leg(body, [0.3 * s * S, -0.5 * S, 0], { upper: 0.36 * S, lower: 0.36 * S, w: 0.2 * S, top: bands, mid: c.shell, foot: c.dark, front: s < 0, side: s, kneeRot: 0.05, paw: 0.1 * S, claws: c.light }));
+  const t = k.tail(body, [0, -0.5 * S, -0.4 * S], [{ len: 0.2 * S, d: 0.2 * S, color: bands }, { len: 0.2 * S, d: 0.14 * S, color: bands, bend: 0.2 }], { pitch: -0.3 });
+  return { body, bodyY, head, neck, legs, arms, tails: [t], ears, tips: [], gait: 'biped', height: evo ? 2.7 : 2.0, fighter: true };
+}
+
 const BUILDERS = {
   1: (k, l, s) => buildFox(k, l, s),
   94: (k, l, s) => (s > 0 ? buildFoxFighter(k, l) : buildFox(k, l, s)),
@@ -1408,6 +1777,8 @@ const BUILDERS = {
   firedeer: (k, l, s) => buildDeer(k, { ...l, flame: true }, s), octopus: buildOctopus, gecko: buildGecko,
   cloudbear: (k, l, s) => buildBear(k, l, s, 'cloud'), icebear: (k, l, s) => buildBear(k, l, s, 'ice'), goat: buildGoat, bell: buildBell, squirrel: buildSquirrel,
   smokewyrm: (k, l, s) => buildSerpent(k, { ...l, smoke: true }, s), crane: (k, l, s) => buildHeron(k, { ...l, crane: true }, s),
+  // Welle 3 (09.12.2026)
+  rhino: buildRhino, penguin: buildPenguin, hare: buildHare, wisp: buildWisp, beetle: buildBeetle, maskfox: buildMaskFox, hamster: buildHamster, wyvern: buildWyvern, seal: buildSeal, armadillo: buildArmadillo,
 };
 
 // ===================== Glatte Körper aus einem Stück (01.12.2026) =====================
@@ -1523,7 +1894,8 @@ function applySmooth(k, sm, scene, name, paint = null) {
       if (!cache[key]) cache[key] = new B.Texture(`img/sprites/farbe-${sheet}.webp`, scene, false, true, B.Texture.TRILINEAR_SAMPLINGMODE);
       mat = k.mats.body.clone(name + 'mixMat');
       mat.diffuseTexture = cache[key];
-      mat.emissiveColor = new B.Color3(0.08, 0.08, 0.08);
+      const lift = k.look.mixLift ?? 0.08; // dunkle Konzeptbilder (Welle 3) etwas aufhellen
+      mat.emissiveColor = new B.Color3(lift, lift, lift);
       mat.metadata = { vcol: true, mix: true };
       k.mats.mix = mat;
     } else vd.colors = p.col.slice();
@@ -1533,6 +1905,7 @@ function applySmooth(k, sm, scene, name, paint = null) {
     m.parent = k.root; m.material = mat; m.isPickable = false;
     out.push(m);
   }
+  if (k.look.twoSided) for (const m of out) m.material.backFaceCulling = false; // Welle 3: Hülle beidseitig zeichnen (sonst teils schwarz)
   // alte Bauteile mit diesen Materialien entfernen
   for (let i = k.meshes.length - 1; i >= 0; i--) if (replace.has(k.meshes[i].material)) { k.meshes[i].dispose(); k.meshes.splice(i, 1); }
   return { meshes: out, skel };

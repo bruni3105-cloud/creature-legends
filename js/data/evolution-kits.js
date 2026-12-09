@@ -5,6 +5,7 @@
 // Hilfen: Fähigkeit kopieren und ändern, einzelnen Schritt ändern
 import { EVO_W1 } from './wave1.js';
 import { EVO_W2 } from './wave2.js';
+import { EVO_W3 } from './wave3.js';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const set = (ab, name, desc, extra = {}) => ({ ...clone(ab), name, desc, ...extra });
@@ -269,6 +270,7 @@ const EVO = {
 
 Object.assign(EVO, EVO_W1); // Welle 1
 Object.assign(EVO, EVO_W2); // Welle 2
+Object.assign(EVO, EVO_W3); // Welle 3
 
 // Baut die vier Stufen (Grundform + 3 Entwicklungen) aus der Grundform
 export function buildStageKits(id, baseKit) {

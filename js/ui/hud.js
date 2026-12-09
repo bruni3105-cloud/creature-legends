@@ -365,7 +365,7 @@ export function createHud(root) {
     killFeed(state, killer, victim, myTeam) {
       const nm = (e) => {
         if (!e) return 'Unbekannt';
-        if (e.kind === 'creature') return e.def.stages[e.stage].label;
+        if (e.kind === 'creature' || e.kind === 'clone') return e.def.stages[e.stage].label;
         return { tower: 'Turm', nexus: 'Nexus', melee: 'Minion', ranged: 'Minion', companion: 'Boss-Begleiter', monster: 'Monster', bossA: 'Boss A', bossB: 'Boss B' }[e.kind] || 'Unbekannt';
       };
       const dot = (e) => (!e || e.team === 'neutral' ? '🟠' : e.team === myTeam ? '🔵' : '🔴');

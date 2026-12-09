@@ -65,7 +65,7 @@ export class CreatureView {
     this.stage = stageIdx;
     const def = this.e.def;
     if (def.model) { this.loadGlb(def.model, stageIdx); return; }
-    if (figureMode() === 'sprite' && !def.wild && SPRITE_META[`${def.id}_${stageIdx}`]) { this.buildSprite(stageIdx); return; }
+    if (figureMode() === 'sprite' && !def.wild && SPRITE_META[`${def.id}_${stageIdx}`]) { this.buildSprite(stageIdx); this.applyCopyLook(); return; }
     const fox = buildBody(this.scene, def, stageIdx, def.key + this.e.id + '_' + stageIdx);
     // Glatter Körper noch nicht geladen → erst Bauteile zeigen, nach dem Laden tauschen; nächste Stufe schon vorladen
     if (!fox.smooth && smoothBodiesOn()) smoothRequest(def, stageIdx).then((d) => { if (d && this.model === fox && this.stage === stageIdx) this.build(stageIdx); });
@@ -88,6 +88,24 @@ export class CreatureView {
       else if (def.look.plan === 'ghost') this.flames.push(fx.stream(tip, { colors: cols, rate: evo ? 40 : 25, capacity: 50, radius: 0.25, minSize: 0.25, maxSize: 0.55, minLife: 0.4, maxLife: 0.9, rise: -0.3, power: 0.1 }));
       else if (def.look.plan === 'snail') this.flames.push(fx.stream(tip, { colors: cols, rate: evo ? 30 : 12, capacity: 30, radius: 0.05, minSize: 0.06, maxSize: 0.16, minLife: 0.1, maxLife: 0.25, rise: 0, power: 1 }));
       else if (evo) this.flames.push(fx.stream(tip, { colors: cols, rate: 10, capacity: 20, radius: 0.08, minSize: 0.08, maxSize: 0.18, minLife: 0.3, maxLife: 0.6, rise: 0.5, power: 0.2 }));
+    }
+    this.applyCopyLook();
+  }
+
+  // Welle 3: Eisdouble (durchscheinend eisblau) und Schattenabbild (dunkel-violett, halb durchsichtig)
+  applyCopyLook() {
+    const look = this.e.copyLook;
+    if (!look) return;
+    const B = BJ();
+    const tint = look === 'ice' ? new B.Color3(0.55, 0.85, 1) : new B.Color3(0.35, 0.15, 0.55);
+    for (const m of this.root.getChildMeshes()) {
+      if (!m.material || m.material.metadata?.copyTint) continue;
+      const mat = m.material.clone((m.material.name || 'm') + '_copy');
+      mat.metadata = { ...(m.material.metadata || {}), copyTint: true, noGlow: true };
+      mat.alpha = look === 'ice' ? 0.72 : 0.55;
+      if (mat.emissiveColor) mat.emissiveColor = tint.scale(look === 'ice' ? 0.55 : 0.4);
+      if (mat.diffuseColor) mat.diffuseColor = mat.diffuseColor.multiply(tint);
+      m.material = mat;
     }
   }
 

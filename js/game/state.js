@@ -32,7 +32,7 @@ export function emit(state, type, data) {
   state.events.push({ type, t: state.time, ...data });
 }
 
-export const freshStatus = () => ({ burn: 0, poison: 0, slow: 0, gust: 0, stun: 0, freeze: 0, root: 0, weak: 0, vul: 0, blind: 0, mire: 0, frostres: 0, mark: 0, haunt: 0, veil: 0, haste: 0, drag: 0, shred: 0, lag: 0, grounded: 0 });
+export const freshStatus = () => ({ burn: 0, poison: 0, slow: 0, gust: 0, stun: 0, freeze: 0, root: 0, weak: 0, vul: 0, blind: 0, mire: 0, frostres: 0, mark: 0, haunt: 0, veil: 0, haste: 0, drag: 0, shred: 0, lag: 0, grounded: 0, fear: 0 });
 
 // Die Attacken der aktuellen Entwicklungsstufe (Minions/Türme haben nur eine)
 export const kitOf = (e) => e.kit || e.def.kit;

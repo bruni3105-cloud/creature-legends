@@ -4,13 +4,14 @@ import { CONFIG, ARENA } from '../data/config.js';
 import { effectiveness, STATUS, ELEMENT_STATUS, BASE_STATUS_CHANCE } from '../data/elements.js';
 import { emit, roleOf, resetStatus, kitOf } from './state.js';
 import { addXp } from './progression.js';
-import { TALENTS, schedule, counterSuccess, shieldEnded, linkShare, w2DamageMul, penOf, storePrevented, depotTake, w2AfterHit, execCheck, shieldBurn } from './abilities.js';
+import { TALENTS, schedule, counterSuccess, shieldEnded, linkShare, w2DamageMul, penOf, storePrevented, depotTake, w2AfterHit, execCheck, shieldBurn, w3DamageMul, w3BeforeHit, w3AfterHit, w3Bond, w3Lethal, w3OnKill, cloneGone } from './abilities.js';
+import { entityById } from './state.js';
 import { isProtected, onUnitDeath, towerRange } from './lane.js';
 import { siegeMul, onJungleHurt } from './jungle.js';
 import { goldOnKill } from './shop.js';
 import { onRoyaleDeath } from './royale.js';
 
-const talentOf = (e) => TALENTS[e.def.talent.id];
+const talentOf = (e) => TALENTS[e.def.talent?.id];
 
 // opts: { projectile, sp (Fähigkeit), status:[art, dauer], statusChance, kb, pull, from:{x,z}, noBlock }
 export function hit(state, attacker, target, baseDamage, opts = {}) {
@@ -23,7 +24,7 @@ export function hit(state, attacker, target, baseDamage, opts = {}) {
     emit(state, 'avoid', { id: target.id, by: attacker.id, shielded: true }); return 0;
   }
   // Battle Royale: in der Sammelphase (erste 60 s) können sich Kreaturen nicht gegenseitig verletzen
-  if (state.royale && state.time < (state.royale.peace ?? 0) && target.kind === 'creature' && attacker.kind === 'creature') { emit(state, 'avoid', { id: target.id, by: attacker.id, shielded: true }); return 0; }
+  if (state.royale && state.time < (state.royale.peace ?? 0) && target.kind === 'creature' && (attacker.kind === 'creature' || attacker.kind === 'clone')) { emit(state, 'avoid', { id: target.id, by: attacker.id, shielded: true }); return 0; }
   // Wer eine gegnerische Kreatur angreift, zieht den Zorn von Türmen und Minions auf sich
   if (attacker.kind === 'creature' && target.kind === 'creature') attacker.hurtChampT = state.time;
 
@@ -34,6 +35,9 @@ export function hit(state, attacker, target, baseDamage, opts = {}) {
     if (dodged) talentOf(target)?.onAvoid?.(state, target, attacker);
     return 0;
   }
+  // Schieferbollwerk: alle direkten Treffer werden abgeblockt (Brennen/Gift/Zonen wirken weiter)
+  if (target.w3parade > state.time && !opts.dot) { emit(state, 'avoid', { id: target.id, by: attacker.id, shielded: true }); return 0; }
+  if (attacker.kind === 'creature') opts = w3BeforeHit(state, attacker, target, opts); // Glutanlauf/Panzerjagd: Rückstoß
 
   const eff = effectiveness(attacker.def.element, target.def.element);
   let d = baseDamage * attacker.stats.power * eff * CONFIG.hpScale;
@@ -42,7 +46,7 @@ export function hit(state, attacker, target, baseDamage, opts = {}) {
   else if (state.rift && target.structure && state.time > CONFIG.lateStart) d *= 1 + (state.time - CONFIG.lateStart) / 120; // ab Minute 20 werden Gebäude brüchig → kein endloses Patt
 
   // Kreatur gegen Kreatur (Klassisch/Brücke): weniger Schaden, damit Duelle nicht nach 1–2 Treffern vorbei sind (Wunsch 23.11.)
-  if ((state.rift || state.royale) && target.kind === 'creature' && (attacker.kind === 'creature' || attacker.kind === 'companion')) d *= (CONFIG.pvpMul ?? 1) * (state.royale ? 0.38 : 1); // Battle Royale: Kämpfe länger, Flucht möglich (Match soll 8–10 Min dauern)
+  if ((state.rift || state.royale) && target.kind === 'creature' && (attacker.kind === 'creature' || attacker.kind === 'companion' || attacker.kind === 'clone')) d *= (CONFIG.pvpMul ?? 1) * (state.royale ? 0.38 : 1); // Battle Royale: Kämpfe länger, Flucht möglich (Match soll 8–10 Min dauern)
   const role = roleOf(attacker);
   if (role.execute && target.hp / target.maxHp < role.execute.below) d *= 1 + role.execute.bonus;
   if (attacker.status.weak > 0) d *= STATUS.weak.outgoing;
@@ -61,6 +65,7 @@ export function hit(state, attacker, target, baseDamage, opts = {}) {
 
   if (attacker.nextHitMul > 1 && !opts.dot) { d *= attacker.nextHitMul; attacker.nextHitMul = 1; }
   d *= w2DamageMul(state, attacker, target, opts); // Welle 2: Glutsegen, Schwächungen, Kranichschwur
+  d *= w3DamageMul(state, attacker, target, opts); // Welle 3: Wyvernrausch
   const pen2 = penOf(attacker, opts);              // Welle 2: Obsidiansplitter/-horn
   // Ausrüstung: Effekte der Grundangriffe
   const ifx = attacker.stats?.fx;
@@ -97,7 +102,9 @@ export function hit(state, attacker, target, baseDamage, opts = {}) {
   }
   // Schutz (Block, Rindenhaut, Riffsegen …): weniger Schaden
   const near = !opts.projectile && !opts.dot && Math.hypot(attacker.x - target.x, attacker.z - target.z) < 3.5; // Nahkampf-Treffer
-  if (target.guardT > 0) {
+  const fr = target.guardFx?.front; // Frontpanzer: schützt nur von vorn
+  const inFront = !fr || (() => { let da = Math.atan2(attacker.z - target.z, attacker.x - target.x) - target.facing; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da))); return da <= fr; })();
+  if (target.guardT > 0 && inFront) {
     storePrevented(state, target, d); // Waldbrandbogen sammelt abgefangenen Schaden
     d *= target.guardMul + (1 - target.guardMul) * pen2; blocked = true;
     const th = target.guardFx?.thorns; // Hitzeschild: Nahkampf-Angreifer verbrennen
@@ -136,7 +143,7 @@ export function hit(state, attacker, target, baseDamage, opts = {}) {
   const tg = target.stats.tough, pen = Math.min(0.8, (attacker.kind === 'creature' ? attacker.stats?.fx?.pen || 0 : 0) + pen2); // Panzerbrecher
   d /= pen && tg > 1 ? 1 + (tg - 1) * (1 - pen) : tg;
   // Klassisch/Brücke: ein einzelner Treffer einer Kreatur nimmt höchstens 12 % der Lebenspunkte → kein Besiegen mit 1–2 Attacken
-  if ((state.rift || state.royale) && target.kind === 'creature' && attacker.kind === 'creature' && !opts.dot) d = Math.min(d, target.maxHp * (CONFIG.pvpHitCap ?? 1));
+  if ((state.rift || state.royale) && target.kind === 'creature' && (attacker.kind === 'creature' || attacker.kind === 'clone') && !opts.dot) d = Math.min(d, target.maxHp * (CONFIG.pvpHitCap ?? 1));
   if (target.depot) d = depotTake(state, target, d); // Kumuluspolster
   d = Math.max(1, Math.round(d));
   // Dornenpanzer: Nahkampf-Angreifer erleiden einen Teil selbst
@@ -146,7 +153,7 @@ export function hit(state, attacker, target, baseDamage, opts = {}) {
     if (back > 0) schedule(state, 0.05, () => { if (!attacker.dead && !target.dead) applyDamage(state, target, attacker, back, { dot: true }); });
   }
   const done = applyDamage(state, attacker, target, d, { ...opts, eff, blocked });
-  if (done > 0 && !target.structure) w2AfterHit(state, attacker, target, opts);
+  if (done > 0 && !target.structure) { w2AfterHit(state, attacker, target, opts); w3AfterHit(state, attacker, target, opts, done); }
   if (done > 0 && !target.dead && !target.structure) {
     if (burnNow) setStatus(state, target, attacker, 'burn', 2);
     if (ifx?.chill && opts.sp && !opts.dot) setStatus(state, target, attacker, 'slow', ifx.chill); // Frostkern
@@ -159,6 +166,7 @@ export function applyDamage(state, attacker, target, d, info = {}) {
   if (target.dead || d <= 0) return 0;
   if (target.structure && isProtected(state, target)) return 0;
   if (target.structure && attacker?.kind === 'creature' && info.dot) return 0; // Zonen/Brennen schaden Türmen nicht
+  if (state.bonds?.length && target.kind === 'creature' && !info.linked) { d = Math.round(w3Bond(state, attacker, target, d)); if (d <= 0) return 0; } // Starkstromband
   // Schild fängt Schaden zuerst ab
   let absorbed = 0;
   if (target.shieldHp > 0) {
@@ -209,6 +217,7 @@ export function applyDamage(state, attacker, target, d, info = {}) {
     setStatus(state, target, attacker, 'burn', 1.5);
     setStatus(state, target, attacker, 'slow', 0.8);
   }
+  if (target.hp <= 0 && target.kind === 'creature' && w3Lethal(state, target)) return d; // Glutfrist / Frühlingserwachen
   if (target.hp <= 0) kill(state, target, attacker);
   return d;
 }
@@ -242,6 +251,8 @@ export function setStatus(state, target, attacker, kind, dur, from) {
   if (kind !== 'burn' && kind !== 'poison' && kind !== 'weak' && kind !== 'vul') d *= tRole.statusTaken || 1;
   const before = target.status[kind];
   target.status[kind] = Math.max(target.status[kind] || 0, d);
+  if (attacker && (kind === 'slow' || kind === 'gust' || kind === 'mire' || kind === 'freeze' || kind === 'root')) target.slowBy = attacker.id; // Eisklatscher
+  if (kind === 'fear' && attacker) { target.fearFrom = { x: attacker.x, z: attacker.z }; target.move.mode = null; }
   if (kind === 'burn' || kind === 'poison') target.dotBy[kind] = attacker ? attacker.id : null;
   if (before <= 0 && kind !== 'gust') emit(state, 'status', { id: target.id, kind: shown === 'knockup' ? 'knockup' : kind });
 }
@@ -257,6 +268,8 @@ export function knockback(target, from, strength) {
 
 export function kill(state, target, attacker) {
   if (target.dead) return;
+  if (target.kind === 'clone') { cloneGone(state, target, true); return; } // Eisdouble / Schattenabbild
+  if (attacker?.kind === 'clone') attacker = entityById(state, attacker.copyOf) || attacker; // Kopie besiegt jemanden → zählt für den Besitzer
   target.dead = true;
   target.hp = 0;
   target.deaths++;
@@ -268,6 +281,7 @@ export function kill(state, target, attacker) {
   target.move.mode = null;
   emit(state, 'death', { id: target.id, by: attacker ? attacker.id : null, kind: target.kind });
   goldOnKill(state, target, attacker);
+  w3OnKill(state, target, attacker); // Welle 3: Wyvernrausch, Kampfruf
   if (target.kind === 'creature') target.dmgBy = {};
   const hunt = attacker?.stats?.fx?.hunt; // Schattendolch
   if (hunt && target.kind === 'creature' && !attacker.dead) for (const k of ['Q', 'W', 'E', 'R']) attacker.cds[k] *= 1 - hunt;

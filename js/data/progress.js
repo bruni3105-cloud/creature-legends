@@ -5,6 +5,7 @@ import { KADER_IDS } from './creatures.js';
 import { ROSTER } from './roster.js';
 import { W1_IDS, RARITY_PRICE } from './wave1.js';
 import { W2_IDS } from './wave2.js';
+import { W3_IDS } from './wave3.js';
 import { push as cloudPush } from './cloud.js';
 
 const KEY = 'cl-save-v1';
@@ -12,7 +13,7 @@ export const START_IDS = [1, 24, 31]; // Flammfuchs, Wurzelgolem, Sturmfalke
 // Preise der übrigen 7 (zusammen 790 Kristalle ≈ 15–20 Matches)
 export const PRICES = { 94: 90, 12: 100, 42: 100, 51: 110, 64: 120, 71: 130, 83: 140 };
 // Welle 1: Preise nach Seltenheit (Häufig 100, Selten 140, Episch 190)
-for (const r of ROSTER) if (W1_IDS.includes(r.id) || W2_IDS.includes(r.id)) PRICES[r.id] = RARITY_PRICE[r.rarity] || 100;
+for (const r of ROSTER) if (W1_IDS.includes(r.id) || W2_IDS.includes(r.id) || W3_IDS.includes(r.id)) PRICES[r.id] = RARITY_PRICE[r.rarity] || 100;
 
 const fresh = () => ({
   v: 2, crystals: 0, unlocked: [...START_IDS], matches: 0, wins: 0, kills: 0, crystalsTotal: 0, tutorial: false,

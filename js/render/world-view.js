@@ -98,7 +98,7 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
 
   function ensureCreature(e) {
     let v = creatures.get(e.id);
-    if (!v) { v = e.kind && e.kind !== 'creature' && !e.def.wild ? new UnitView(scene, ctx, e) : new CreatureView(scene, ctx, e); creatures.set(e.id, v); }
+    if (!v) { v = e.kind && e.kind !== 'creature' && e.kind !== 'clone' && !e.def.wild ? new UnitView(scene, ctx, e) : new CreatureView(scene, ctx, e); creatures.set(e.id, v); }
     return v;
   }
 
@@ -908,7 +908,7 @@ export function createWorldView({ scene, engine, arena, effects, camera, hud, pl
       case 'shieldBreak': if (e) effects.burst(v3(e.x, 0.9, e.z), { colors: ['#7fb8ff', '#bfe8ff', '#ffffff'], count: 24, radius: 0.8, power: 3, maxLife: 0.4 }); break;
       case 'status': {
         if (!e) break;
-        const txt = { shock: 'Erschüttert', stun: 'Betäubt', freeze: 'Eingefroren', root: 'Festgehalten', slow: 'Verlangsamt', mire: 'Stark verlangsamt', blind: 'Geblendet', mark: 'Markiert', haunt: 'Verflucht', knockup: 'Hochgeworfen', drag: 'Gegenwind', weak: 'Verhext', vul: 'Drachenfluch', poison: 'Vergiftet', push: '', shred: 'Rüstung geschwächt', link: 'Gekettet', sap: 'Geschwächt', exposed: 'Verwundbar', lag: 'Träge', grounded: 'Am Boden' }[ev.kind];
+        const txt = { shock: 'Erschüttert', stun: 'Betäubt', freeze: 'Eingefroren', root: 'Festgehalten', slow: 'Verlangsamt', mire: 'Stark verlangsamt', blind: 'Geblendet', mark: 'Markiert', haunt: 'Verflucht', knockup: 'Hochgeworfen', drag: 'Gegenwind', weak: 'Verhext', vul: 'Drachenfluch', poison: 'Vergiftet', push: '', shred: 'Rüstung geschwächt', link: 'Gekettet', sap: 'Geschwächt', exposed: 'Verwundbar', lag: 'Träge', grounded: 'Am Boden', fear: 'Verängstigt', revive: '🌸 Frühlingsschutz', bond: '🔌 Starkstrom' }[ev.kind];
         if (txt) hud.floatText(e, txt, '#ffe08a');
         break;
       }

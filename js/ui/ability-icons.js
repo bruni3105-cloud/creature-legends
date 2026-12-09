@@ -27,6 +27,9 @@ const STEP_CAT = {
   dash: 'dash', swap: 'dash', rewind: 'dash', proj: 'orb', chain: 'chain', points: 'rain', cone: 'cone', rect: 'line',
   area: 'area', zone: 'zone', wallzone: 'wall', barrier: 'wall', buff: 'buff', empower: 'buff', allyBuff: 'buff',
   grab: 'grab', throw: 'grab', tether: 'grab', markTarget: 'mark', strike: 'claw',
+  // Welle 3
+  healOne: 'heal', revive: 'heal', parade: 'shield', bond: 'shield', decoy: 'dash', setAnchor: 'dash', allySwap: 'dash', anchor: 'dash',
+  hunt: 'mark', haste: 'buff', frenzy: 'buff', rally: 'buff', dmgStore: 'area', clone: 'buff',
 };
 const FIST_ICONS = ['👊', '🥊', '✊', '🤜', '💪'];
 
