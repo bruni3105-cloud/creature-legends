@@ -4,6 +4,7 @@
 import { Cmd } from '../game/commands.js';
 import { CONFIG } from '../data/config.js';
 import { kitOf } from '../game/state.js';
+import { abilitySVG, CATEGORY_NAMES } from './ability-icons.js';
 
 const SLOTS = ['A', 'Q', 'W', 'E', 'R'];
 
@@ -23,11 +24,17 @@ export function createTouchControls({ root, send, getMe, worldView, isPC }) {
   root.querySelectorAll('.skill').forEach((b) => { btns[b.dataset.s] = b; });
 
   // Beschriftung der Knöpfe aus den Kreaturen-Daten
+  // 09.12.: Form = Art der Attacke, Farbe = Element der Kreatur
   function label(me) {
     for (const s of SLOTS) {
       const ab = kitOf(me)[s];
-      btns[s].querySelector('i').textContent = ab.icon || '';
-      btns[s].querySelector('em').textContent = ab.name;
+      const ic = abilitySVG(ab, me.def?.element);
+      const b = btns[s];
+      b.querySelector('i').innerHTML = ic.svg;
+      b.querySelector('em').textContent = ab.name;
+      b.dataset.cat = ic.cat;
+      b.title = `${ab.name} · ${CATEGORY_NAMES[ic.cat] || ''}`;
+      b.style.setProperty('--c0', ic.colors[0]); b.style.setProperty('--c1', ic.colors[1]); b.style.setProperty('--c2', ic.colors[2]);
     }
   }
 

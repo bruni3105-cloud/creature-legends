@@ -123,21 +123,33 @@ button { font: inherit; color: inherit; }
 /* ---------- Fähigkeitsknöpfe (Wild-Rift-Anordnung) ---------- */
 #skills { position: absolute; right: var(--pad-r); bottom: var(--pad-b); width: 250px; height: 210px; pointer-events: none !important; }
 .skill { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; touch-action: none;
-  background: radial-gradient(circle at 40% 30%, rgba(110, 125, 220, 0.75), rgba(22, 26, 58, 0.92)); border: 2px solid rgba(255, 255, 255, 0.4);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); transition: transform 0.07s; }
-.skill i { font-style: normal; font-size: 21px; filter: drop-shadow(0 1px 2px #000); }
+  --c0: #2a3270; --c1: #6e7ddc; --c2: #dfe4ff;
+  background: radial-gradient(circle at 50% 36%, color-mix(in srgb, var(--c0) 55%, #0b0a18) 0%, #0b0a18 78%);
+  background: radial-gradient(circle at 50% 36%, var(--c0) -40%, #0b0a18 80%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--c1) 45%, transparent), 0 0 9px color-mix(in srgb, var(--c1) 55%, transparent), 0 4px 12px rgba(0, 0, 0, 0.55);
+  transition: transform 0.07s; }
+/* 09.12.: leuchtender Ring in der Elementfarbe */
+.skill::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 210deg, var(--c2), var(--c1) 25%, var(--c0) 50%, var(--c1) 75%, var(--c2));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); }
+.skill.sA::before { inset: -5px; -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5.5px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 5.5px), #000 calc(100% - 5px)); }
+.skill.sR::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; pointer-events: none; border: 2px solid rgba(255, 214, 120, 0.85);
+  box-shadow: 0 0 8px rgba(255, 200, 90, 0.55), inset 0 0 6px rgba(255, 200, 90, 0.35); }
+.skill i { font-style: normal; display: flex; align-items: center; justify-content: center; width: 74%; height: 74%; }
+.skill i svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 3px var(--c1)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8)); }
+.skill.sA i { width: 70%; height: 70%; }
 .skill b { position: absolute; top: -3px; left: -3px; width: 17px; height: 17px; border-radius: 50%; background: #11142a; border: 1px solid rgba(255,255,255,0.5); font-size: 9.5px; display: flex; align-items: center; justify-content: center; }
 .skill em { position: absolute; bottom: -14px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.85); white-space: nowrap; text-shadow: 0 1px 2px #000; }
 .skill .cd { position: absolute; inset: 0; border-radius: 50%; display: none; background: conic-gradient(rgba(5, 6, 15, 0.78) var(--p, 0deg), transparent 0); }
 .skill small { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 900; text-shadow: 0 0 4px #000; }
 .skill.down { transform: scale(0.9); border-color: var(--gold); }
 .skill.locked { filter: grayscale(0.8) brightness(0.6); }
-.skill.sA { width: 84px; height: 84px; right: 0; bottom: 6px; background: radial-gradient(circle at 40% 30%, rgba(255, 150, 80, 0.85), rgba(80, 26, 10, 0.95)); }
-.skill.sA i { font-size: 30px; }
+.skill.sA { width: 84px; height: 84px; right: 0; bottom: 6px; }
 .skill.sQ { width: 58px; height: 58px; right: 96px; bottom: 4px; }
 .skill.sW { width: 58px; height: 58px; right: 84px; bottom: 78px; }
 .skill.sE { width: 58px; height: 58px; right: 18px; bottom: 112px; }
-.skill.sR { width: 62px; height: 62px; right: 154px; bottom: 96px; background: radial-gradient(circle at 40% 30%, rgba(255, 200, 90, 0.85), rgba(90, 40, 8, 0.95)); }
+.skill.sR { width: 62px; height: 62px; right: 154px; bottom: 96px; }
 #cancel { position: absolute; right: 168px; bottom: 172px; width: 46px; height: 46px; border-radius: 50%; background: rgba(40, 10, 16, 0.75); border: 2px solid rgba(255, 110, 120, 0.7);
   color: #ffb0b8; font-size: 20px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
 #cancel[hidden] { display: none; }
