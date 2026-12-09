@@ -8,6 +8,14 @@ import { rankLabel, masteryProgress, rankedAI } from '../data/meta.js';
 
 // Im Training ist jede Kreatur spielbar (zum Ausprobieren vor dem Freischalten)
 let trainingMode = false;
+
+// 09.12. (Wunsch des Nutzers): Auswahl nach Typ (Element) geordnet, darin nach Seltenheit; oben Filter für beides
+const EL_ORDER = ['F', 'W', 'P', 'L', 'G', 'S', 'E', 'D', 'I', 'K'];
+const EL_ICON = { F: '🔥', W: '💧', P: '🌿', L: '🌪️', G: '🪨', S: '👻', E: '⚡', D: '🐉', I: '❄️', K: '🥊' };
+const RAR_ORDER = ['Häufig', 'Selten', 'Episch', 'Legendär', 'Mythisch'];
+const RAR_LABEL = { Häufig: 'Häufig', Selten: '★ Selten', Episch: '★★ Episch', Legendär: '★★★ Legendär', Mythisch: '✦ Mythisch' };
+const rarCls = (r) => (r === 'Häufig' ? 'h' : r === 'Selten' ? 's' : r === 'Episch' ? 'e' : 'l');
+let fEl = 'all', fRar = 'all'; // gewählte Filter (bleiben, solange die App offen ist)
 const isUnlocked = (id) => trainingMode || isUnlockedReal(id);
 
 export function createSelect(root, { onStart, onBook, onBack }) {
@@ -37,6 +45,7 @@ export function createSelect(root, { onStart, onBook, onBack }) {
     const meLocked = !isUnlocked(pick.me);
     const k = cur.kit;
     const keepScroll = el.querySelector('.sel-left')?.scrollTop || 0; // beim Antippen einer Kreatur nicht nach oben springen
+    const keepGrid = el.querySelector('.sel-grid')?.scrollTop || 0, keepFilter = el.querySelector('.sel-filter')?.scrollLeft || 0;
     el.innerHTML = `
       <div class="sel-left">
         <div class="sel-mode"><button id="sel-back">‹ Menü</button><span>${modeName}</span>${ranked ? `<span class="sel-rank">${rankLabel()} · KI ${Math.round(rankedAI().difficulty * 100)} %</span>` : ''}<span class="sel-cry">💎 ${save.crystals}</span></div>
@@ -49,13 +58,23 @@ export function createSelect(root, { onStart, onBook, onBack }) {
         ${lanes ? `<div class="sel-lanes"><small>Teams</small>${[[3, '3 gegen 3'], [5, '5 gegen 5']].map(([n, t]) => `<button data-size="${n}" class="${pick.size === n ? 'on' : ''}">${t}</button>`).join('')}<i class="br"></i>
           <small>Deine Lane</small>${[['top', 'Top ⬆'], ['mid', 'Mid ⬈'], ['bot', 'Bot ➡']].map(([l, n]) => `<button data-lane="${l}" class="${pick.lane === l ? 'on' : ''}">${n}</button>`).join('')}
           <small class="mut">${pick.size === 5 ? 'Alle 10 Kreaturen spielen mit: Top, Mid, 2 auf Bot und 1 im Dschungel. Die übrigen 8 verteilt die KI.' : 'Die anderen 4 Kreaturen wählt die KI zufällig.'}</small></div>` : ''}
+        <div class="sel-filter">
+          <button data-fel="all" class="${fEl === 'all' ? 'on' : ''}">Alle</button>${EL_ORDER.filter((e) => KADER_IDS.some((id) => CREATURES[id].element === e)).map((e) => `<button data-fel="${e}" class="el ${fEl === e ? 'on' : ''}" style="--el:${ELEMENTS[e].color}" title="${ELEMENTS[e].name}" aria-label="${ELEMENTS[e].name}">${EL_ICON[e]}${fEl === e ? ` ${ELEMENTS[e].name}` : ''}</button>`).join('')}
+          <i class="sep"></i>${['all', ...RAR_ORDER.filter((r) => KADER_IDS.some((id) => CREATURES[id].rarity === r))].map((r) => `<button data-frar="${r}" class="rar rar-${r === 'all' ? 'all' : rarCls(r)} ${fRar === r ? 'on' : ''}">${r === 'all' ? 'Jede Seltenheit' : RAR_LABEL[r]}</button>`).join('')}
+        </div>
         <div class="sel-grid">
-          ${KADER_IDS.map((id) => {
-            const c = CREATURES[id];
-            const lock = mode === 'me' && !isUnlocked(id);
-            return `<button class="sel-card rar-${c.rarity === 'Häufig' ? 'h' : c.rarity === 'Selten' ? 's' : c.rarity === 'Episch' ? 'e' : 'l'} ${pick[mode] === id ? 'on' : ''} ${lanes && pick[mode === 'me' ? 'foe' : 'me'] === id ? 'taken' : ''} ${lock ? 'locked' : ''}" data-id="${id}" style="--el:${ELEMENTS[c.element].color}">
+          ${EL_ORDER.filter((e) => fEl === 'all' || fEl === e).map((e) => {
+            const ids = KADER_IDS.filter((id) => CREATURES[id].element === e && (fRar === 'all' || CREATURES[id].rarity === fRar))
+              .sort((x, y) => RAR_ORDER.indexOf(CREATURES[x].rarity) - RAR_ORDER.indexOf(CREATURES[y].rarity) || CREATURES[x].name.localeCompare(CREATURES[y].name, 'de'));
+            if (!ids.length) return '';
+            const groups = RAR_ORDER.map((r) => ids.filter((id) => CREATURES[id].rarity === r)).filter((g) => g.length);
+            return `<div class="sel-sec" style="--el:${ELEMENTS[e].color}">${EL_ICON[e]} ${ELEMENTS[e].name}<small>${groups.map((g) => `${g.length} ${RAR_LABEL[CREATURES[g[0]].rarity]}`).join(' · ')}</small></div>` + groups.map((g) => g.map((id, gi) => {
+              const c = CREATURES[id];
+              const lock = mode === 'me' && !isUnlocked(id);
+              return `<button class="sel-card rar-${rarCls(c.rarity)} ${gi === 0 ? 'newrow' : ''} ${pick[mode] === id ? 'on' : ''} ${lanes && pick[mode === 'me' ? 'foe' : 'me'] === id ? 'taken' : ''} ${lock ? 'locked' : ''}" data-id="${id}" style="--el:${ELEMENTS[c.element].color}">
               <img src="${c.portrait}" alt="${c.name}"><b>${c.name}</b><small>${lock ? `🔒 ${priceOf(id)} 💎` : ROLES[c.role].name}</small>${mode === 'me' && !lock ? `<i class="mbadge m${masteryProgress(id).level}">M${masteryProgress(id).level}</i>` : ''}</button>`;
-          }).join('')}
+            }).join('')).join('');
+          }).join('') || '<p class="sel-empty">Keine Kreatur passt zu diesem Filter.</p>'}
         </div>
       </div>
       <div class="sel-info">
@@ -84,6 +103,9 @@ export function createSelect(root, { onStart, onBook, onBack }) {
     });
     el.querySelectorAll('.sel-maps button[data-map]').forEach((b) => b.addEventListener('click', () => { pick.map = b.dataset.map; render(); }));
     { const sl = el.querySelector('.sel-left'); if (sl) sl.scrollTop = keepScroll; }
+    { const g = el.querySelector('.sel-grid'), f = el.querySelector('.sel-filter'); if (g) g.scrollTop = keepGrid; if (f) f.scrollLeft = keepFilter; }
+    el.querySelectorAll('.sel-filter button[data-fel]').forEach((b) => b.addEventListener('click', () => { fEl = b.dataset.fel; render(); el.querySelector('.sel-grid').scrollTop = 0; }));
+    el.querySelectorAll('.sel-filter button[data-frar]').forEach((b) => b.addEventListener('click', () => { fRar = b.dataset.frar; render(); el.querySelector('.sel-grid').scrollTop = 0; }));
     el.querySelectorAll('.sel-card').forEach((b) => b.addEventListener('click', () => {
       const id = +b.dataset.id;
       const other = mode === 'me' ? 'foe' : 'me';

@@ -786,3 +786,21 @@ button.danger { border-color: #ff6b6b !important; color: #ffb0b0; }
 #brush-tag { position: absolute; left: 50%; top: calc(var(--pad-t, 0px) + 92px); transform: translate(-50%, -6px); padding: 5px 12px; border-radius: 14px;
   background: rgba(20, 60, 30, 0.78); color: #d8ffd0; font-size: 13px; font-weight: 700; pointer-events: none !important; opacity: 0; transition: opacity 0.25s, transform 0.25s; white-space: nowrap; }
 #brush-tag.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* 09.12.: Auswahl nach Typ und Seltenheit geordnet, Filter oben */
+.sel-filter { display: flex; align-items: center; gap: 4px; overflow-x: auto; flex-shrink: 0; padding-bottom: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.sel-filter::-webkit-scrollbar { display: none; }
+.sel-filter button { flex-shrink: 0; height: 26px; padding: 0 8px; border-radius: 13px; border: 1px solid var(--line); background: rgba(255,255,255,0.05); font-size: 11px; font-weight: 800; white-space: nowrap; }
+.sel-filter button.el { padding: 0 6px; font-size: 13px; border-color: color-mix(in srgb, var(--el) 45%, transparent); }
+.sel-filter button.el.on { font-size: 11px; background: color-mix(in srgb, var(--el) 28%, transparent); border-color: var(--el); }
+.sel-filter button.on { border-color: var(--gold); background: rgba(255,210,58,0.16); color: #fff; }
+.sel-filter button.rar-s { color: #9fd2ff; } .sel-filter button.rar-e { color: #d8b8ff; }
+.sel-filter .sep { flex-shrink: 0; width: 1px; height: 18px; background: var(--line); margin: 0 3px; }
+.sel-grid { grid-auto-rows: auto; }
+.sel-grid .sel-card { height: 74px; }
+.sel-card.newrow { grid-column-start: 1; }
+.sel-sec { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; padding: 4px 4px 1px; margin-top: 2px; font-size: 12px; font-weight: 900; color: var(--el); border-bottom: 1px solid color-mix(in srgb, var(--el) 35%, transparent); }
+.sel-sec:first-child { margin-top: 0; }
+.sel-sec small { font-size: 9.5px; font-weight: 700; color: var(--mut); }
+.sel-empty { grid-column: 1 / -1; color: var(--mut); font-size: 12px; text-align: center; padding: 20px 0; }
+.sel-filter { position: sticky; top: -1px; z-index: 3; background: rgba(18, 22, 40, 0.97); margin: 0 -4px; padding: 3px 4px 4px; border-radius: 10px; }
